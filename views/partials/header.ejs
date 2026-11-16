@@ -6,8 +6,10 @@
     <title><%= pageTitle ? `${pageTitle} | Panther Corporation` : "Panther Corporation Dashboard" %></title>
     <link rel="icon" type="image/jpeg" href="/images/logo.jpeg" />
     <link rel="stylesheet" href="/styles.css" />
-    <script src="/socket.io/socket.io.js"></script>
-    <script src="/js/notification-manager.js"></script>
+    <% if (currentUser) { %>
+      <script src="/socket.io/socket.io.js" defer></script>
+      <script src="/js/notification-manager.js" defer></script>
+    <% } %>
   </head>
   <body<%= currentUser ? ` data-role="${currentUser.role}" data-user-id="${currentUser.id}"` : "" %>>
     <div class="page-content">

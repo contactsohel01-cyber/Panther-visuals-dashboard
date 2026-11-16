@@ -7,6 +7,18 @@ const USERS = {
   inactive: { email: "inactive@test.com", password: "password123" },
 };
 
+// The editor project list renders one tab at a time, so a card is located by
+// opening the tab that holds the project's current status.
+async function openEditorTabWithCard(page, projectName) {
+  for (const tab of ["assigned", "ongoing", "completed"]) {
+    await page.goto(`/editor/projects?tab=${tab}`);
+    await page.waitForLoadState("networkidle");
+    const card = page.locator(".project-card", { hasText: projectName }).first();
+    if (await card.count()) return card;
+  }
+  return null;
+}
+
 async function login(page, user) {
   await page.goto("/login");
   await page.waitForSelector("input[name=email]", { timeout: 5000 });
@@ -241,7 +253,8 @@ test.describe("Project Type", () => {
     await login(page, USERS.editor);
     await page.goto("/editor/projects");
     await page.waitForLoadState("networkidle");
-    const card = page.locator(".project-card", { hasText: "Direct Assign Project" }).first();
+    const card = await openEditorTabWithCard(page, "Direct Assign Project");
+    expect(card).not.toBeNull();
     await expect(card).toContainText("Long");
   });
 });
@@ -316,7 +329,9 @@ test.describe("Project Drive Links", () => {
     await login(page, USERS.editor);
     await page.goto("/editor/projects");
     await page.waitForLoadState("networkidle");
-    await page.locator(".project-card", { hasText: "Direct Assign Project" }).first().locator("a").first().click();
+    const card = await openEditorTabWithCard(page, "Direct Assign Project");
+    expect(card).not.toBeNull();
+    await card.locator("a").first().click();
     await page.waitForLoadState("networkidle");
     await expect(page.locator("body")).toContainText("Assets Folder Link");
     await expect(page.locator("body")).toContainText("https://drive.google.com/direct");
@@ -352,9 +367,18 @@ test.describe("Admin Views", () => {
     const totalCards = await page.locator('[data-tab-panel="my"] .project-card').count();
     expect(allCount).toBe(totalCards);
 
+    // Chips now filter on the server, so the click navigates and the rendered
+    // cards must be exactly the Long projects the chip advertises.
+    const longCount = parseInt((await chips.nth(2).innerText()).match(/\d+/)[0], 10);
     await chips.nth(2).click();
-    await expect(page.locator('[data-tab-panel="my"] .project-card[data-type="Short"]').first()).toBeHidden();
-    await expect(page.locator('[data-tab-panel="my"] .project-card[data-type="Long"]').first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(page.url()).toContain("type=Long");
+    await expect(page.locator('[data-tab-panel="my"] .project-card')).toHaveCount(longCount);
+
+    await expect(page.locator('.type-chip', { hasText: /^Long/ })).toHaveClass(/is-active/);
+    await page.locator('.type-chip', { hasText: /^All/ }).click();
+    await page.waitForLoadState("networkidle");
+    await expect(page.locator('[data-tab-panel="my"] .project-card')).toHaveCount(allCount);
   });
 
   test("Dashboard", async ({ page }) => {

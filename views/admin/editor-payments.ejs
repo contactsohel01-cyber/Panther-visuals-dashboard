@@ -43,6 +43,12 @@
   </div>
 </div>
 
+<% if (focusedEditorId) { %>
+  <div class="card admin-panel">
+    <p class="muted" style="margin:0">Showing pending payouts for <strong><%= focusedEditorName || "this editor" %></strong>. <a class="admin-link" href="/admin/editor-payments">Back to all editors</a></p>
+  </div>
+<% } %>
+
 <% if (editors.length === 0) { %>
   <div class="card admin-panel"><p class="muted">No editors found.</p></div>
 <% } else { %>
@@ -86,11 +92,15 @@
                 <button type="button" class="quick-action-btn btn-pay-one" data-editor-id="<%= e.editorId %>" data-project-id="<%= p._id %>" data-amount="<%= p.editorAmount %>" data-name="<%= e.name %>" data-upi="<%= e.upiId || 'Not set' %>" data-count="1" style="border-color:var(--success);color:var(--success)">Mark Paid</button>
               </div>
             <% }) %>
+            <% if (e.pendingCount > e.pendingProjects.length) { %>
+              <a class="btn btn--outline btn--small" style="margin-top:10px" href="/admin/editor-payments?editor=<%= e.editorId %>">View all <%= e.pendingCount %> pending projects</a>
+            <% } %>
           <% } %>
         </div>
       </article>
     <% }) %>
   </div>
+  <%- include("../partials/pagination") %>
 <% } %>
 
 <div id="pay-dialog" class="confirm-overlay" role="dialog" aria-modal="true" aria-labelledby="pay-dialog-title">
