@@ -1,0 +1,879 @@
+{
+  "label": "check-120",
+  "generatedAt": "2026-11-16T08:11:53.989Z",
+  "git": {
+    "branch": "performance/autonomous-optimisation",
+    "sha": "3cbd696d1ef9587a66406fa04e548ee3178c87c2"
+  },
+  "node": "v22.23.1",
+  "dataset": {
+    "projects": 120,
+    "editors": 12,
+    "clients": 20,
+    "notifications": 300,
+    "hashedPasswordRounds": 10,
+    "projectsByStatus": [
+      {
+        "_id": "assigned",
+        "n": 24
+      },
+      {
+        "_id": "completed",
+        "n": 24
+      },
+      {
+        "_id": "ongoing",
+        "n": 24
+      },
+      {
+        "_id": "pending_assignment",
+        "n": 24
+      },
+      {
+        "_id": "submitted",
+        "n": 24
+      }
+    ],
+    "projectsByEditor": [
+      {
+        "editor": "null",
+        "n": 24
+      },
+      {
+        "editor": "6afabac8ecc46e2c0d72d797",
+        "n": 8
+      },
+      {
+        "editor": "6afabac8ecc46e2c0d72d792",
+        "n": 8
+      },
+      {
+        "editor": "6afabac8ecc46e2c0d72d791",
+        "n": 8
+      },
+      {
+        "editor": "6afabac8ecc46e2c0d72d790",
+        "n": 8
+      },
+      {
+        "editor": "6afabac8ecc46e2c0d72d793",
+        "n": 8
+      },
+      {
+        "editor": "6afabac8ecc46e2c0d72d795",
+        "n": 8
+      },
+      {
+        "editor": "6afabac8ecc46e2c0d72d796",
+        "n": 8
+      },
+      {
+        "editor": "6afabac8ecc46e2c0d72d79a",
+        "n": 8
+      },
+      {
+        "editor": "6afabac8ecc46e2c0d72d78f",
+        "n": 8
+      },
+      {
+        "editor": "6afabac8ecc46e2c0d72d794",
+        "n": 8
+      },
+      {
+        "editor": "6afabac8ecc46e2c0d72d798",
+        "n": 8
+      },
+      {
+        "editor": "6afabac8ecc46e2c0d72d799",
+        "n": 8
+      }
+    ],
+    "timelineEntries": 720
+  },
+  "boot": {
+    "mongoMs": 316
+  },
+  "routes": [
+    {
+      "path": "/",
+      "status": 200,
+      "bytes": 5888,
+      "wireBytes": 5888,
+      "compression": "none",
+      "gzipEquivalent": 2095,
+      "medianMs": 1.6,
+      "p95Ms": 2.2,
+      "queries": 0,
+      "queryMs": 0,
+      "ejsCalls": 1,
+      "ejsMs": 0.8,
+      "queryLog": [],
+      "headers": {
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": null,
+        "etag": "present",
+        "contentLength": "5888"
+      }
+    },
+    {
+      "path": "/login",
+      "status": 200,
+      "bytes": 5658,
+      "wireBytes": 5658,
+      "compression": "none",
+      "gzipEquivalent": 1895,
+      "medianMs": 1.2,
+      "p95Ms": 2.2,
+      "queries": 0,
+      "queryMs": 0,
+      "ejsCalls": 1,
+      "ejsMs": 0.4,
+      "queryLog": [],
+      "headers": {
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": null,
+        "etag": "present",
+        "contentLength": "5658"
+      }
+    },
+    {
+      "path": "/signup",
+      "status": 200,
+      "bytes": 5842,
+      "wireBytes": 5842,
+      "compression": "none",
+      "gzipEquivalent": 1959,
+      "medianMs": 1,
+      "p95Ms": 1.2,
+      "queries": 0,
+      "queryMs": 0,
+      "ejsCalls": 1,
+      "ejsMs": 0.4,
+      "queryLog": [],
+      "headers": {
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": null,
+        "etag": "present",
+        "contentLength": "5842"
+      }
+    },
+    {
+      "path": "/admin",
+      "status": 200,
+      "bytes": 33105,
+      "wireBytes": 33105,
+      "compression": "none",
+      "gzipEquivalent": 4401,
+      "medianMs": 10.3,
+      "p95Ms": 14.1,
+      "queries": 14,
+      "queryMs": 49.1,
+      "ejsCalls": 1,
+      "ejsMs": 3.1,
+      "queryLog": [
+        "users.findOne filter={_id} limit=NONE proj=ALL",
+        "projects.find filter={status} limit=NONE proj=ALL",
+        "projects.aggregate",
+        "projects.aggregate",
+        "projects.find filter={} limit=10 proj=ALL",
+        "users.find filter={role} limit=NONE proj=ALL",
+        "notifications.find filter={} limit=5 proj=ALL",
+        "projects.aggregate",
+        "projects.find filter={dueDate:{$gte,$ne},status:{$nin}} limit=5 proj=ALL",
+        "projects.find filter={_id:{$in}} limit=NONE proj=ALL",
+        "users.find filter={_id:{$in}} limit=NONE proj=ALL",
+        "clients.find filter={_id:{$in}} limit=NONE proj=ALL",
+        "users.find filter={_id:{$in}} limit=NONE proj=ALL",
+        "clients.find filter={_id:{$in}} limit=NONE proj=ALL"
+      ],
+      "headers": {
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": null,
+        "etag": "present",
+        "contentLength": "33105"
+      }
+    },
+    {
+      "path": "/admin/workspace",
+      "status": 200,
+      "bytes": 148964,
+      "wireBytes": 148964,
+      "compression": "none",
+      "gzipEquivalent": 8605,
+      "medianMs": 11.9,
+      "p95Ms": 13,
+      "queries": 6,
+      "queryMs": 8.2,
+      "ejsCalls": 1,
+      "ejsMs": 4.4,
+      "queryLog": [
+        "users.findOne filter={_id} limit=NONE proj=ALL",
+        "users.find filter={role,isActive} limit=NONE proj=ALL",
+        "projects.aggregate",
+        "projects.aggregate",
+        "projects.countDocuments filter={status:{$in}} limit=NONE proj=ALL",
+        "projects.aggregate"
+      ],
+      "headers": {
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": null,
+        "etag": "present",
+        "contentLength": "148964"
+      }
+    },
+    {
+      "path": "/admin/projects",
+      "status": 200,
+      "bytes": 31427,
+      "wireBytes": 31427,
+      "compression": "none",
+      "gzipEquivalent": 4194,
+      "medianMs": 7.9,
+      "p95Ms": 9.5,
+      "queries": 7,
+      "queryMs": 12.3,
+      "ejsCalls": 1,
+      "ejsMs": 1.7,
+      "queryLog": [
+        "users.findOne filter={_id} limit=NONE proj=ALL",
+        "projects.countDocuments filter={} limit=NONE proj=ALL",
+        "projects.find filter={} limit=25 proj=ALL",
+        "users.find filter={_id:{$in}} limit=NONE proj=ALL",
+        "users.find filter={_id:{$in}} limit=NONE proj=ALL",
+        "clients.find filter={_id:{$in}} limit=NONE proj=ALL",
+        "projects.aggregate"
+      ],
+      "headers": {
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": null,
+        "etag": "present",
+        "contentLength": "31427"
+      }
+    },
+    {
+      "path": "/admin/projects/6afabac8ecc46e2c0d72d7b3",
+      "status": 200,
+      "bytes": 25697,
+      "wireBytes": 25697,
+      "compression": "none",
+      "gzipEquivalent": 5574,
+      "medianMs": 8,
+      "p95Ms": 8.2,
+      "queries": 6,
+      "queryMs": 6,
+      "ejsCalls": 1,
+      "ejsMs": 3.4,
+      "queryLog": [
+        "users.findOne filter={_id} limit=NONE proj=ALL",
+        "projects.findOne filter={_id} limit=NONE proj=ALL",
+        "users.find filter={_id:{$in}} limit=NONE proj=ALL",
+        "clients.find filter={_id:{$in}} limit=NONE proj=ALL",
+        "users.find filter={role,isActive} limit=NONE proj=ALL",
+        "notifications.find filter={project} limit=10 proj=ALL"
+      ],
+      "headers": {
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": null,
+        "etag": "present",
+        "contentLength": "25697"
+      }
+    },
+    {
+      "path": "/admin/projects/new",
+      "status": 200,
+      "bytes": 32485,
+      "wireBytes": 32485,
+      "compression": "none",
+      "gzipEquivalent": 7186,
+      "medianMs": 5.2,
+      "p95Ms": 5.5,
+      "queries": 4,
+      "queryMs": 2.6,
+      "ejsCalls": 1,
+      "ejsMs": 1.7,
+      "queryLog": [
+        "users.findOne filter={_id} limit=NONE proj=ALL",
+        "users.find filter={role,isActive} limit=NONE proj=ALL",
+        "clients.find filter={} limit=NONE proj=ALL",
+        "projects.aggregate"
+      ],
+      "headers": {
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": null,
+        "etag": "present",
+        "contentLength": "32485"
+      }
+    },
+    {
+      "path": "/admin/analytics",
+      "status": 200,
+      "bytes": 8943,
+      "wireBytes": 8943,
+      "compression": "none",
+      "gzipEquivalent": 2621,
+      "medianMs": 3.7,
+      "p95Ms": 4.6,
+      "queries": 5,
+      "queryMs": 6,
+      "ejsCalls": 1,
+      "ejsMs": 0.9,
+      "queryLog": [
+        "users.findOne filter={_id} limit=NONE proj=ALL",
+        "projects.aggregate",
+        "projects.find filter={status} limit=NONE proj=ALL",
+        "users.find filter={} limit=NONE proj=ALL",
+        "projects.aggregate"
+      ],
+      "headers": {
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": null,
+        "etag": "present",
+        "contentLength": "8943"
+      }
+    },
+    {
+      "path": "/admin/profits",
+      "status": 200,
+      "bytes": 29760,
+      "wireBytes": 29760,
+      "compression": "none",
+      "gzipEquivalent": 4589,
+      "medianMs": 10.8,
+      "p95Ms": 11.6,
+      "queries": 9,
+      "queryMs": 12.2,
+      "ejsCalls": 1,
+      "ejsMs": 1.6,
+      "queryLog": [
+        "users.findOne filter={_id} limit=NONE proj=ALL",
+        "projects.countDocuments filter={status} limit=NONE proj=ALL",
+        "projects.find filter={status} limit=NONE proj=ALL",
+        "projects.aggregate",
+        "users.find filter={role,isActive} limit=NONE proj=ALL",
+        "projects.find filter={_id:{$in}} limit=NONE proj=ALL",
+        "users.find filter={_id:{$in}} limit=NONE proj=ALL",
+        "users.find filter={_id:{$in}} limit=NONE proj=ALL",
+        "clients.find filter={_id:{$in}} limit=NONE proj=ALL"
+      ],
+      "headers": {
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": null,
+        "etag": "present",
+        "contentLength": "29760"
+      }
+    },
+    {
+      "path": "/admin/editor-payments",
+      "status": 200,
+      "bytes": 42141,
+      "wireBytes": 42141,
+      "compression": "none",
+      "gzipEquivalent": 5808,
+      "medianMs": 8,
+      "p95Ms": 10,
+      "queries": 4,
+      "queryMs": 6.2,
+      "ejsCalls": 1,
+      "ejsMs": 3.4,
+      "queryLog": [
+        "users.findOne filter={_id} limit=NONE proj=ALL",
+        "users.find filter={role} limit=NONE proj=ALL",
+        "projects.find filter={assignedEditor:{$in},status} limit=NONE proj=ALL",
+        "clients.find filter={_id:{$in}} limit=NONE proj=ALL"
+      ],
+      "headers": {
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": null,
+        "etag": "present",
+        "contentLength": "42141"
+      }
+    },
+    {
+      "path": "/admin/editors",
+      "status": 200,
+      "bytes": 22033,
+      "wireBytes": 22033,
+      "compression": "none",
+      "gzipEquivalent": 3254,
+      "medianMs": 3.5,
+      "p95Ms": 5.3,
+      "queries": 3,
+      "queryMs": 2.2,
+      "ejsCalls": 1,
+      "ejsMs": 1,
+      "queryLog": [
+        "users.findOne filter={_id} limit=NONE proj=ALL",
+        "users.find filter={role} limit=NONE proj=ALL",
+        "projects.aggregate"
+      ],
+      "headers": {
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": null,
+        "etag": "present",
+        "contentLength": "22033"
+      }
+    },
+    {
+      "path": "/admin/payment-status",
+      "status": 200,
+      "bytes": 10634,
+      "wireBytes": 10634,
+      "compression": "none",
+      "gzipEquivalent": 2957,
+      "medianMs": 6.2,
+      "p95Ms": 6.7,
+      "queries": 4,
+      "queryMs": 5.7,
+      "ejsCalls": 1,
+      "ejsMs": 1.2,
+      "queryLog": [
+        "users.findOne filter={_id} limit=NONE proj=ALL",
+        "projects.find filter={status} limit=NONE proj=ALL",
+        "users.find filter={_id:{$in}} limit=NONE proj=ALL",
+        "clients.find filter={_id:{$in}} limit=NONE proj=ALL"
+      ],
+      "headers": {
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": null,
+        "etag": "present",
+        "contentLength": "10634"
+      }
+    },
+    {
+      "path": "/admin/users",
+      "status": 200,
+      "bytes": 12335,
+      "wireBytes": 12335,
+      "compression": "none",
+      "gzipEquivalent": 2771,
+      "medianMs": 4.1,
+      "p95Ms": 5.3,
+      "queries": 2,
+      "queryMs": 1,
+      "ejsCalls": 1,
+      "ejsMs": 0.8,
+      "queryLog": [
+        "users.findOne filter={_id} limit=NONE proj=ALL",
+        "users.find filter={} limit=NONE proj=ALL"
+      ],
+      "headers": {
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": null,
+        "etag": "present",
+        "contentLength": "12335"
+      }
+    },
+    {
+      "path": "/admin/clients",
+      "status": 200,
+      "bytes": 27728,
+      "wireBytes": 27728,
+      "compression": "none",
+      "gzipEquivalent": 3506,
+      "medianMs": 4.2,
+      "p95Ms": 5.7,
+      "queries": 3,
+      "queryMs": 2.5,
+      "ejsCalls": 1,
+      "ejsMs": 1.2,
+      "queryLog": [
+        "users.findOne filter={_id} limit=NONE proj=ALL",
+        "clients.find filter={} limit=NONE proj=ALL",
+        "projects.aggregate"
+      ],
+      "headers": {
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": null,
+        "etag": "present",
+        "contentLength": "27728"
+      }
+    },
+    {
+      "path": "/editor/projects",
+      "status": 200,
+      "bytes": 11475,
+      "wireBytes": 11475,
+      "compression": "none",
+      "gzipEquivalent": 3296,
+      "medianMs": 6,
+      "p95Ms": 13.3,
+      "queries": 5,
+      "queryMs": 12.3,
+      "ejsCalls": 1,
+      "ejsMs": 2.6,
+      "queryLog": [
+        "users.findOne filter={_id} limit=NONE proj=ALL",
+        "projects.aggregate",
+        "projects.countDocuments filter={assignedEditor,status:{$in}} limit=NONE proj=ALL",
+        "projects.find filter={assignedEditor,status:{$in}} limit=25 proj=ALL",
+        "clients.find filter={_id:{$in}} limit=NONE proj=ALL"
+      ],
+      "headers": {
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": null,
+        "etag": "present",
+        "contentLength": "11475"
+      }
+    },
+    {
+      "path": "/editor/projects/6afabac8ecc46e2c0d72d823",
+      "status": 200,
+      "bytes": 19951,
+      "wireBytes": 19951,
+      "compression": "none",
+      "gzipEquivalent": 4522,
+      "medianMs": 7.2,
+      "p95Ms": 7.4,
+      "queries": 4,
+      "queryMs": 5.1,
+      "ejsCalls": 1,
+      "ejsMs": 2.8,
+      "queryLog": [
+        "users.findOne filter={_id} limit=NONE proj=ALL",
+        "projects.findOne filter={_id} limit=NONE proj=ALL",
+        "users.find filter={_id:{$in}} limit=NONE proj=ALL",
+        "clients.find filter={_id:{$in}} limit=NONE proj=ALL"
+      ],
+      "headers": {
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": null,
+        "etag": "present",
+        "contentLength": "19951"
+      }
+    },
+    {
+      "path": "/editor/earnings",
+      "status": 200,
+      "bytes": 8533,
+      "wireBytes": 8533,
+      "compression": "none",
+      "gzipEquivalent": 2600,
+      "medianMs": 3.4,
+      "p95Ms": 3.8,
+      "queries": 3,
+      "queryMs": 2.3,
+      "ejsCalls": 1,
+      "ejsMs": 0.7,
+      "queryLog": [
+        "users.findOne filter={_id} limit=NONE proj=ALL",
+        "projects.find filter={assignedEditor,status} limit=NONE proj=ALL",
+        "clients.find filter={_id:{$in}} limit=NONE proj=ALL"
+      ],
+      "headers": {
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": null,
+        "etag": "present",
+        "contentLength": "8533"
+      }
+    },
+    {
+      "path": "/editor/assets",
+      "status": 200,
+      "bytes": 7392,
+      "wireBytes": 7392,
+      "compression": "none",
+      "gzipEquivalent": 2505,
+      "medianMs": 4.1,
+      "p95Ms": 4.4,
+      "queries": 3,
+      "queryMs": 2.7,
+      "ejsCalls": 1,
+      "ejsMs": 0.7,
+      "queryLog": [
+        "users.findOne filter={_id} limit=NONE proj=ALL",
+        "projects.find filter={assignedEditor} limit=NONE proj=ALL",
+        "clients.find filter={_id:{$in}} limit=NONE proj=ALL"
+      ],
+      "headers": {
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": null,
+        "etag": "present",
+        "contentLength": "7392"
+      }
+    },
+    {
+      "path": "/editor/profile",
+      "status": 200,
+      "bytes": 8515,
+      "wireBytes": 8515,
+      "compression": "none",
+      "gzipEquivalent": 2839,
+      "medianMs": 2.2,
+      "p95Ms": 3.9,
+      "queries": 2,
+      "queryMs": 2.3,
+      "ejsCalls": 1,
+      "ejsMs": 0.6,
+      "queryLog": [
+        "users.findOne filter={_id} limit=NONE proj=ALL",
+        "users.findOne filter={_id} limit=NONE proj=ALL"
+      ],
+      "headers": {
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": null,
+        "etag": "present",
+        "contentLength": "8515"
+      }
+    },
+    {
+      "path": "/api/notifications",
+      "status": 200,
+      "bytes": 26529,
+      "wireBytes": 26529,
+      "compression": "none",
+      "gzipEquivalent": 1243,
+      "medianMs": 3.9,
+      "p95Ms": 4.4,
+      "queries": 3,
+      "queryMs": 4.1,
+      "ejsCalls": 0,
+      "ejsMs": 0,
+      "queryLog": [
+        "users.findOne filter={_id} limit=NONE proj=ALL",
+        "notifications.find filter={$or:{0,1}} limit=50 proj=ALL",
+        "projects.find filter={_id:{$in}} limit=NONE proj=ALL"
+      ],
+      "headers": {
+        "contentType": "application/json; charset=utf-8",
+        "cacheControl": null,
+        "etag": "present",
+        "contentLength": "26529"
+      }
+    },
+    {
+      "path": "/api/notifications/unread-count",
+      "status": 200,
+      "bytes": 13,
+      "wireBytes": 13,
+      "compression": "none",
+      "gzipEquivalent": 33,
+      "medianMs": 1.8,
+      "p95Ms": 2,
+      "queries": 2,
+      "queryMs": 1.2,
+      "ejsCalls": 0,
+      "ejsMs": 0,
+      "queryLog": [
+        "users.findOne filter={_id} limit=NONE proj=ALL",
+        "notifications.countDocuments filter={$or:{0,1},read} limit=NONE proj=ALL"
+      ],
+      "headers": {
+        "contentType": "application/json; charset=utf-8",
+        "cacheControl": null,
+        "etag": "present",
+        "contentLength": "13"
+      }
+    },
+    {
+      "path": "/api/projects/counts",
+      "status": 200,
+      "bytes": 110,
+      "wireBytes": 110,
+      "compression": "none",
+      "gzipEquivalent": 105,
+      "medianMs": 2.2,
+      "p95Ms": 2.9,
+      "queries": 2,
+      "queryMs": 1.4,
+      "ejsCalls": 0,
+      "ejsMs": 0,
+      "queryLog": [
+        "users.findOne filter={_id} limit=NONE proj=ALL",
+        "projects.aggregate"
+      ],
+      "headers": {
+        "contentType": "application/json; charset=utf-8",
+        "cacheControl": null,
+        "etag": "present",
+        "contentLength": "110"
+      }
+    },
+    {
+      "path": "/styles.css",
+      "status": 200,
+      "bytes": 46423,
+      "wireBytes": 46423,
+      "compression": "none",
+      "gzipEquivalent": 8596,
+      "medianMs": 0.8,
+      "p95Ms": 0.8,
+      "queries": 0,
+      "queryMs": 0,
+      "ejsCalls": 0,
+      "ejsMs": 0,
+      "queryLog": [],
+      "headers": {
+        "contentType": "text/css; charset=utf-8",
+        "cacheControl": "public, max-age=0",
+        "etag": "present",
+        "contentLength": "46423"
+      }
+    },
+    {
+      "path": "/images/logo.jpeg",
+      "status": 200,
+      "bytes": 1139873,
+      "wireBytes": 1139873,
+      "compression": "none",
+      "gzipEquivalent": null,
+      "medianMs": 3,
+      "p95Ms": 3,
+      "queries": 0,
+      "queryMs": 0,
+      "ejsCalls": 0,
+      "ejsMs": 0,
+      "queryLog": [],
+      "headers": {
+        "contentType": "image/jpeg",
+        "cacheControl": "public, max-age=0",
+        "etag": "present",
+        "contentLength": "1139873"
+      }
+    },
+    {
+      "path": "/js/notification-manager.js",
+      "status": 404,
+      "bytes": 165,
+      "wireBytes": 165,
+      "compression": "none",
+      "gzipEquivalent": 148,
+      "medianMs": 0.7,
+      "p95Ms": 0.7,
+      "queries": 0,
+      "queryMs": 0,
+      "ejsCalls": 0,
+      "ejsMs": 0,
+      "queryLog": [],
+      "headers": {
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": null,
+        "etag": "absent",
+        "contentLength": "165"
+      }
+    },
+    {
+      "path": "/socket.io/socket.io.js",
+      "status": 200,
+      "bytes": 155836,
+      "wireBytes": 37660,
+      "compression": "gzip",
+      "gzipEquivalent": 37660,
+      "medianMs": 1.1,
+      "p95Ms": 1.1,
+      "queries": 0,
+      "queryMs": 0,
+      "ejsCalls": 0,
+      "ejsMs": 0,
+      "queryLog": [],
+      "headers": {
+        "contentType": "application/javascript; charset=utf-8",
+        "cacheControl": "public, max-age=0",
+        "etag": "present",
+        "contentLength": null
+      }
+    }
+  ],
+  "explains": [
+    {
+      "label": "dashboard top-10 sort {priority:-1,createdAt:-1} limit 10",
+      "stages": "SORT -> COLLSCAN",
+      "docsExamined": 120,
+      "keysExamined": 0,
+      "returned": 10,
+      "executionMs": 0
+    },
+    {
+      "label": "admin project list sort {priority:-1,createdAt:-1} (no limit)",
+      "stages": "SORT -> COLLSCAN",
+      "docsExamined": 120,
+      "keysExamined": 0,
+      "returned": 120,
+      "executionMs": 0
+    },
+    {
+      "label": "created-today filter {createdAt:{$gte:startOfDay}}",
+      "stages": "COLLSCAN",
+      "docsExamined": 120,
+      "keysExamined": 0,
+      "returned": 3,
+      "executionMs": 0
+    },
+    {
+      "label": "upcoming {dueDate:{$gte:now},status:{$nin:[completed]}} sort dueDate",
+      "stages": "SORT -> FETCH -> IXSCAN",
+      "docsExamined": 96,
+      "keysExamined": 97,
+      "returned": 5,
+      "executionMs": 0
+    },
+    {
+      "label": "overdue {dueDate:{$lt:now},status:{$nin:[completed]}}",
+      "stages": "FETCH -> IXSCAN",
+      "docsExamined": 96,
+      "keysExamined": 97,
+      "returned": 27,
+      "executionMs": 0
+    },
+    {
+      "label": "count completed {status:'completed'}",
+      "stages": "FETCH -> IXSCAN",
+      "docsExamined": 24,
+      "keysExamined": 24,
+      "returned": 24,
+      "executionMs": 0
+    },
+    {
+      "label": "count completed+editor unpaid",
+      "stages": "FETCH -> IXSCAN",
+      "docsExamined": 24,
+      "keysExamined": 24,
+      "returned": 12,
+      "executionMs": 0
+    },
+    {
+      "label": "project detail notifications {project:id}",
+      "stages": "COLLSCAN",
+      "docsExamined": 300,
+      "keysExamined": 0,
+      "returned": 3,
+      "executionMs": 0
+    },
+    {
+      "label": "editors {role:'editor'}",
+      "stages": "COLLSCAN",
+      "docsExamined": 14,
+      "keysExamined": 0,
+      "returned": 12,
+      "executionMs": 0
+    },
+    {
+      "label": "available editors {role,availability,isActive}",
+      "stages": "COLLSCAN",
+      "docsExamined": 14,
+      "keysExamined": 0,
+      "returned": 8,
+      "executionMs": 0
+    },
+    {
+      "label": "editor own projects {assignedEditor:id}",
+      "stages": "FETCH -> IXSCAN",
+      "docsExamined": 8,
+      "keysExamined": 8,
+      "returned": 8,
+      "executionMs": 0
+    },
+    {
+      "label": "admin list by status {status} sort createdAt",
+      "stages": "SORT -> FETCH -> IXSCAN",
+      "docsExamined": 24,
+      "keysExamined": 24,
+      "returned": 24,
+      "executionMs": 0
+    }
+  ],
+  "referenceDbWork": {
+    "fullCollectionLoadMs": 11.4,
+    "docsLoaded": 120
+  },
+  "browser": null
+}
