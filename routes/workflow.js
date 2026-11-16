@@ -33,10 +33,6 @@ import {
 } from "../utils/notifications.js";
 export const workflowRouter = express.Router();
 
-function toHexId(value) {
-  return value ? String(value) : "";
-}
-
 function escapeRegex(str) {
   return str.replace(/[/\-\\^$*+?.()|[\]{}]/g, "\\$&");
 }

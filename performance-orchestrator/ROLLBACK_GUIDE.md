@@ -9,6 +9,7 @@ Everything in this mission lives on the branch `performance/autonomous-optimisat
 |---|---|---|
 | `e7496e6` | harness, benchmark results, baseline report | `git revert e7496e6` |
 | `c6a7c0a` | all application optimisations, new/updated tests | `git revert c6a7c0a` |
+| (cleanup) | removes the `toHexId` helper orphaned by the server-side search rewrite | `git revert <cleanup sha>` |
 | (docs) | stage reports, benchmarks, checklists | non-functional; revert freely |
 
 Whole-branch rollback: check out `main` when the server is stopped and restart on it. No
