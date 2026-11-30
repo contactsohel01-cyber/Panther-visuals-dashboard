@@ -27,3 +27,7 @@ test-results/
 # Temporary files
 *.tmp
 *.temp
+
+# Credentials / secrets
+atlas-credentials.env
+cookies.txt
