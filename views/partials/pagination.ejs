@@ -1,0 +1,22 @@
+<%
+  // Shared pagination controls. `pagination` is the object returned by
+  // utils/admin.js paginate(), extended by the route with hrefFor(page).
+  var pager = typeof pagination !== "undefined" ? pagination : null;
+%>
+<% if (pager && pager.pages > 1) { %>
+  <nav class="pager" aria-label="Pagination">
+    <% if (pager.hasPrev) { %>
+      <a class="btn btn--outline btn--small" href="<%= pager.hrefFor(pager.page - 1) %>" rel="prev">Previous</a>
+    <% } else { %>
+      <span class="btn btn--outline btn--small pager__disabled" aria-disabled="true">Previous</span>
+    <% } %>
+    <span class="muted pager__status">Page <%= pager.page %> of <%= pager.pages %> &middot; <%= pager.total %> total</span>
+    <% if (pager.hasNext) { %>
+      <a class="btn btn--outline btn--small" href="<%= pager.hrefFor(pager.page + 1) %>" rel="next">Next</a>
+    <% } else { %>
+      <span class="btn btn--outline btn--small pager__disabled" aria-disabled="true">Next</span>
+    <% } %>
+  </nav>
+<% } else if (pager && pager.total > 0) { %>
+  <p class="muted pager__status"><%= pager.total %> total</p>
+<% } %>

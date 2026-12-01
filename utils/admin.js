@@ -23,6 +23,47 @@ export function normalizeQuery(value) {
   return String(value || "").trim();
 }
 
+// List pages are paginated server-side; these helpers keep the page maths in one
+// place so every list clamps, counts and reports off the same rules.
+export const DEFAULT_PAGE_SIZE = 25;
+
+export function parsePage(value) {
+  const page = Number.parseInt(String(value ?? ""), 10);
+  return Number.isFinite(page) && page > 0 ? page : 1;
+}
+
+export function paginate(total, requestedPage, pageSize = DEFAULT_PAGE_SIZE) {
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(Math.max(1, requestedPage), pages);
+  return {
+    total,
+    page,
+    pages,
+    pageSize,
+    skip: (page - 1) * pageSize,
+    hasPrev: page > 1,
+    hasNext: page < pages,
+  };
+}
+
+// User input is used inside a RegExp for search; escape it so a stray `(` cannot
+// throw or turn the query into something pathological.
+export function escapeRegex(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// Query-string builder for pagination links: keeps the active filters on every
+// page so no result set is lost when navigating.
+export function pageHref(basePath, query = {}, page = 1) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (key === "page" || value === undefined || value === null || value === "") continue;
+    params.set(key, String(value));
+  }
+  params.set("page", String(page));
+  return `${basePath}?${params.toString()}`;
+}
+
 const PROJECT_TYPES = ["Short", "Long"];
 
 /**

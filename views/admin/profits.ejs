@@ -24,38 +24,40 @@
 </section>
 
 <div class="card admin-panel admin-toolbar">
-  <div class="admin-filter-bar">
+  <form method="get" action="/admin/profits" class="admin-filter-bar" id="ledger-filters">
     <label style="flex:1;min-width:160px">
       <span class="sr-only">Search</span>
-      <input id="searchInput" type="search" placeholder="Search project, client, editor..." oninput="applyFilters()" />
+      <input id="searchInput" name="q" type="search" value="<%= filters.q %>" placeholder="Search project, client, editor..." />
     </label>
     <label>
       <span class="sr-only">Date From</span>
-      <input id="dateFrom" type="date" onchange="applyFilters()" />
+      <input id="dateFrom" name="from" type="date" value="<%= filters.from %>" />
     </label>
     <label>
       <span class="sr-only">Date To</span>
-      <input id="dateTo" type="date" onchange="applyFilters()" />
+      <input id="dateTo" name="to" type="date" value="<%= filters.to %>" />
     </label>
     <label>
       <span class="sr-only">Editor</span>
-      <select id="editorFilter" onchange="applyFilters()">
-        <option value="all">All Editors</option>
+      <select id="editorFilter" name="editor">
+        <option value="" <%= !filters.editor ? "selected" : "" %>>All Editors</option>
         <% editors.forEach(function(e) { %>
-          <option value="<%= e.name.toLowerCase() %>"><%= e.name %></option>
+          <option value="<%= e.name %>" <%= filters.editor === e.name ? "selected" : "" %>><%= e.name %></option>
         <% }) %>
       </select>
     </label>
     <label>
       <span class="sr-only">Sort</span>
-      <select id="sortFilter" onchange="applyFilters()">
-        <option value="newest">Newest First</option>
-        <option value="oldest">Oldest First</option>
-        <option value="earnings_high">Highest Earnings</option>
-        <option value="earnings_low">Lowest Earnings</option>
+      <select id="sortFilter" name="sort">
+        <option value="newest" <%= filters.sort === "newest" ? "selected" : "" %>>Newest First</option>
+        <option value="oldest" <%= filters.sort === "oldest" ? "selected" : "" %>>Oldest First</option>
+        <option value="earnings_high" <%= filters.sort === "earnings_high" ? "selected" : "" %>>Highest Earnings</option>
+        <option value="earnings_low" <%= filters.sort === "earnings_low" ? "selected" : "" %>>Lowest Earnings</option>
       </select>
     </label>
-  </div>
+    <button class="btn" type="submit">Apply</button>
+    <a class="btn btn--outline" href="/admin/profits">Reset</a>
+  </form>
 </div>
 
 <div class="card admin-panel">
@@ -82,8 +84,7 @@
         </thead>
         <tbody>
           <% ledger.forEach(function(p) { %>
-            <% var pEditorName = (p.assignedEditor?.name || "").toLowerCase(); %>
-            <tr class="ledger-row" data-search="<%= (p.projectName + ' ' + p.clientName + ' ' + (p.assignedEditor?.name || '') + ' ' + (p.ownerAdmin?.name || '') + ' ' + (p.createdBy?.name || '')).toLowerCase() %>" data-paid="<%= p.paidAtFormatted %>" data-earnings="<%= p.earnings %>" data-editor="<%= pEditorName %>">
+            <tr class="ledger-row">
               <td><a class="admin-link" href="/admin/projects/<%= p._id %>"><%= p.projectName %></a></td>
               <td><%= p.clientName %></td>
               <td><%= p.createdBy?.name || "—" %></td>
@@ -101,9 +102,10 @@
       </table>
     </div>
   <% } %>
+  <%- include("../partials/pagination") %>
 </div>
 
-<% if (ledger.length > 0) { %>
+<% if (totalProjects > 0) { %>
 <div class="admin-grid--two">
   <div class="card admin-panel" style="margin:0">
     <h2 class="h2 mt-0">Project Statistics</h2>
@@ -129,66 +131,15 @@
 <% } %>
 
 <script>
-function applyFilters() {
-  var search = document.getElementById('searchInput').value.toLowerCase().trim();
-  var dateFrom = document.getElementById('dateFrom').value;
-  var dateTo = document.getElementById('dateTo').value;
-  var editor = document.getElementById('editorFilter').value;
-  var sort = document.getElementById('sortFilter').value;
-
-  var rows = document.querySelectorAll('.ledger-row');
-  var visible = [];
-
-  rows.forEach(function(row) {
-    var match = true;
-
-    if (search) {
-      var text = row.getAttribute('data-search') || '';
-      var searchTerms = search.split(' ').filter(Boolean);
-      searchTerms.forEach(function(term) {
-        if (!text.includes(term)) match = false;
-      });
-    }
-
-    if (editor !== 'all' && row.getAttribute('data-editor') !== editor) match = false;
-
-    if (dateFrom || dateTo) {
-      var paidDateStr = row.getAttribute('data-paid');
-      if (paidDateStr && paidDateStr !== '—') {
-        var parts = paidDateStr.split('/');
-        var paidDate = new Date(parts[2], parts[1] - 1, parts[0]);
-        if (dateFrom && paidDate < new Date(dateFrom)) match = false;
-        if (dateTo) {
-          var endDate = new Date(dateTo);
-          endDate.setDate(endDate.getDate() + 1);
-          if (paidDate >= endDate) match = false;
-        }
-      }
-    }
-
-    row.style.display = match ? '' : 'none';
-    if (match) visible.push(row);
-  });
-
-  if (visible.length > 1) {
-    var tbody = document.querySelector('#ledgerTable tbody');
-    visible.sort(function(a, b) {
-      if (sort === 'oldest') {
-        var aPaid = a.getAttribute('data-paid');
-        var bPaid = b.getAttribute('data-paid');
-        if (aPaid === '—') return 1;
-        if (bPaid === '—') return -1;
-        var aParts = aPaid.split('/');
-        var bParts = bPaid.split('/');
-        return new Date(aParts[2], aParts[1]-1, aParts[0]) - new Date(bParts[2], bParts[1]-1, bParts[0]);
-      }
-      if (sort === 'earnings_high') return Number(b.getAttribute('data-earnings')) - Number(a.getAttribute('data-earnings'));
-      if (sort === 'earnings_low') return Number(a.getAttribute('data-earnings')) - Number(b.getAttribute('data-earnings'));
-      return -1;
+  (function () {
+    // Filters are applied server-side (the ledger is paginated); selects apply
+    // immediately and the search box submits on Enter.
+    var form = document.getElementById("ledger-filters");
+    if (!form) return;
+    form.querySelectorAll("select, input[type=\"date\"]").forEach(function (field) {
+      field.addEventListener("change", function () { form.requestSubmit(); });
     });
-    visible.forEach(function(row) { tbody.appendChild(row); });
-  }
-}
+  })();
 </script>
 
 <%- include("./partials/layout-end") %>

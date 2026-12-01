@@ -7,7 +7,7 @@ import { User } from "../models/User.js";
 import { Tutorial } from "../models/Tutorial.js";
 import { requireDb } from "../middleware/requireDb.js";
 import { requireAuth, requireAdmin, requireEditor } from "../middleware/auth.js";
-import { normalizeField, normalizeProjectType } from "../utils/admin.js";
+import { normalizeField, normalizeProjectType, normalizeQuery, parsePage, paginate, pageHref } from "../utils/admin.js";
 import {
   isValidStatus,
   canTransition,
@@ -32,10 +32,6 @@ import {
   broadcastProjectCounts,
 } from "../utils/notifications.js";
 export const workflowRouter = express.Router();
-
-function toHexId(value) {
-  return value ? String(value) : "";
-}
 
 function escapeRegex(str) {
   return str.replace(/[/\-\\^$*+?.()|[\]{}]/g, "\\$&");
@@ -276,9 +272,7 @@ workflowRouter.post(
       await notifyProjectCreated(project, req.user);
       await broadcastDashboardUpdate(project);
 
-      const allProjects = await Project.find().lean();
-      const counts = getDashboardCounts(allProjects);
-      await broadcastProjectCounts(counts);
+      await broadcastProjectCounts(await getDashboardCounts(Project));
 
       req.flash("success", `Project "${project.projectName}" created.`);
       return res.redirect(`/admin/projects/${project._id}`);
@@ -300,7 +294,7 @@ workflowRouter.get(
   async (req, res) => {
     const filter = req.query.filter || "all";
     const typeFilter = String(req.query.type || "").trim();
-    const search = String(req.query.q || "").trim().toLowerCase();
+    const search = normalizeQuery(req.query.q);
 
     const match = {};
     if (filter === "unassigned") match.status = "pending_assignment";
@@ -312,29 +306,34 @@ workflowRouter.get(
       match.type = typeFilter;
     }
 
+    // Search runs in MongoDB so pagination counts the filtered set, not just the
+    // rows that happened to load. Editor-name matches resolve to ids first.
+    if (search) {
+      const rx = new RegExp(escapeRegex(search), "i");
+      const editorIds = await User.find({ name: rx }).select("_id").lean();
+      match.$or = [
+        { projectName: rx },
+        { "client.name": rx },
+        { $expr: { $regexMatch: { input: { $toString: "$_id" }, regex: escapeRegex(search), options: "i" } } },
+      ];
+      if (editorIds.length) match.$or.push({ assignedEditor: { $in: editorIds.map((e) => e._id) } });
+    }
+
+    const total = await Project.countDocuments(match);
+    const pager = paginate(total, parsePage(req.query.page));
+
     const projects = await Project.find(match)
       .populate("assignedEditor", "name email")
       .populate("createdBy", "name")
       .populate("clientRef", "name")
-      .sort({ priority: -1, createdAt: -1 })
+      .sort({ priority: -1, createdAt: -1, _id: -1 })
+      .skip(pager.skip)
+      .limit(pager.pageSize)
       .lean();
 
-    const counts = getDashboardCounts(await Project.find().lean());
+    const counts = await getDashboardCounts(Project);
 
-    let filtered = projects;
-    if (search) {
-      filtered = projects.filter((p) => {
-        const haystack = [
-          p.projectName,
-          p.client?.name || "",
-          p.assignedEditor?.name,
-          toHexId(p._id),
-        ].filter(Boolean).join(" ").toLowerCase();
-        return haystack.includes(search);
-      });
-    }
-
-    const formatted = filtered.map((p) => ({
+    const formatted = projects.map((p) => ({
       ...p,
       clientName: p.client?.name || p.clientName || "",
       typeLabel: p.type || "Short",
@@ -352,6 +351,10 @@ workflowRouter.get(
       filter,
       typeFilter,
       search,
+      pagination: {
+        ...pager,
+        hrefFor: (page) => pageHref("/admin/projects", { q: search, filter, type: typeFilter }, page),
+      },
       formatStatus,
       formatMoney: (v) => `₹${Number(v || 0).toFixed(2)}`,
     });
@@ -490,8 +493,7 @@ workflowRouter.post(
 
       await broadcastDashboardUpdate(project);
 
-      const allProjects = await Project.find().lean();
-      await broadcastProjectCounts(getDashboardCounts(allProjects));
+      await broadcastProjectCounts(await getDashboardCounts(Project));
 
       req.flash("success", `Project moved to "${formatStatus(toStatus)}".`);
       return res.redirect(`/admin/projects/${id}`);
@@ -964,8 +966,7 @@ workflowRouter.post(
 
       await Notification.deleteMany({ project: id });
       await Project.deleteOne({ _id: id });
-      const allProjects = await Project.find().lean();
-      await broadcastProjectCounts(getDashboardCounts(allProjects));
+      await broadcastProjectCounts(await getDashboardCounts(Project));
       req.flash("success", "Project deleted.");
       return res.redirect("/admin/projects");
     } catch (err) {
@@ -986,10 +987,28 @@ workflowRouter.get(
   async (req, res) => {
     try {
       const editorId = req.user._id;
+      const tabStatuses = {
+        assigned: ["assigned"],
+        ongoing: ["ongoing", "submitted"],
+        completed: ["completed"],
+      };
+      const currentTab = tabStatuses[req.query.tab] ? req.query.tab : "assigned";
 
-      const projects = await Project.find({ assignedEditor: editorId })
+      const [statusRows, total] = await Promise.all([
+        Project.aggregate([
+          { $match: { assignedEditor: editorId } },
+          { $group: { _id: "$status", count: { $sum: 1 } } },
+        ]),
+        Project.countDocuments({ assignedEditor: editorId, status: { $in: tabStatuses[currentTab] } }),
+      ]);
+
+      const pager = paginate(total, parsePage(req.query.page));
+
+      const projects = await Project.find({ assignedEditor: editorId, status: { $in: tabStatuses[currentTab] } })
         .populate("clientRef", "name")
-        .sort({ priority: -1, createdAt: -1 })
+        .sort({ priority: -1, createdAt: -1, _id: -1 })
+        .skip(pager.skip)
+        .limit(pager.pageSize)
         .lean();
 
       const formatted = projects.map((p) => ({
@@ -1006,17 +1025,23 @@ workflowRouter.get(
         }
       });
 
-      const assignedProjects = formatted.filter((p) => p.status === "assigned");
-      const ongoingProjects = formatted.filter((p) => p.status === "ongoing" || p.status === "submitted");
-      const completedProjects = formatted.filter((p) => p.status === "completed");
+      const tabCounts = { assigned: 0, ongoing: 0, completed: 0 };
+      const tabForStatus = { assigned: "assigned", ongoing: "ongoing", submitted: "ongoing", completed: "completed" };
+      for (const row of statusRows) {
+        const tab = tabForStatus[row._id];
+        if (tab) tabCounts[tab] += row.count;
+      }
 
       res.render("editor/projects/index", {
         pageTitle: "My Projects",
         activeSection: "projects",
-        currentTab: req.query.tab || "assigned",
-        assigned: assignedProjects,
-        ongoing: ongoingProjects,
-        completed: completedProjects,
+        currentTab,
+        projects: formatted,
+        tabCounts,
+        pagination: {
+          ...pager,
+          hrefFor: (page) => pageHref("/editor/projects", { tab: currentTab }, page),
+        },
         formatStatus,
         formatMoney: (v) => `₹${Number(v || 0).toFixed(2)}`,
       });
@@ -1558,9 +1583,7 @@ workflowRouter.get(
   requireAuth,
   requireAdmin,
   async (req, res) => {
-    const allProjects = await Project.find().lean();
-    const counts = getDashboardCounts(allProjects);
-    res.json(counts);
+    res.json(await getDashboardCounts(Project));
   },
 );
 
@@ -1572,9 +1595,7 @@ workflowRouter.get(
   requireAuth,
   requireEditor,
   async (req, res) => {
-    const projects = await Project.find({ assignedEditor: req.user._id }).lean();
-    const counts = getDashboardCounts(projects);
-    res.json(counts);
+    res.json(await getDashboardCounts(Project, { assignedEditor: req.user._id }));
   },
 );
 

@@ -9,7 +9,9 @@ import {
   getEditorAmount,
   computeFinancialSummary,
   isPayoutPaid,
+  loadFinancialInputs,
 } from "../utils/workflow.js";
+import { parsePage, paginate, pageHref } from "../utils/admin.js";
 
 export const ownerRouter = express.Router();
 
@@ -29,15 +31,18 @@ ownerRouter.use((req, res, next) => {
 
 ownerRouter.get("/analytics", async (req, res) => {
   try {
-    const allProjects = await Project.find().lean();
-    const allUsers = await User.find().select("name email role isActive createdAt").sort({ createdAt: -1 }).lean();
-    const counts = getDashboardCounts(allProjects);
+    const [counts, allUsers, ownerSplit, financialInputs] = await Promise.all([
+      getDashboardCounts(Project),
+      User.find().select("name email role isActive createdAt").sort({ createdAt: -1 }).lean(),
+      Project.aggregate([{ $group: { _id: "$ownerAssignment", count: { $sum: 1 } } }]),
+      loadFinancialInputs(Project),
+    ]);
 
-    const ownerProjects = allProjects.filter((p) => p.ownerAssignment);
-    const directAssign = ownerProjects.filter((p) => p.ownerAssignment === "direct").length;
-    const adminAssign = ownerProjects.filter((p) => p.ownerAssignment === "admin").length;
+    const directAssign = ownerSplit.find((row) => row._id === "direct")?.count || 0;
+    const adminAssign = ownerSplit.find((row) => row._id === "admin")?.count || 0;
+    const ownerProjects = directAssign + adminAssign;
 
-    const summary = computeFinancialSummary(allProjects);
+    const summary = computeFinancialSummary(financialInputs);
 
     const userBreakdown = {
       owners: allUsers.filter((u) => u.role === "owner").length,
@@ -51,7 +56,7 @@ ownerRouter.get("/analytics", async (req, res) => {
       activeSection: "analytics",
       counts,
       userBreakdown,
-      ownerProjects: ownerProjects.length,
+      ownerProjects,
       directAssign,
       adminAssign,
       totalClientAmount: summary.totalClientAmount,
@@ -110,13 +115,26 @@ ownerRouter.get("/payment-status", async (req, res) => {
       };
     }
 
+    // One list is rendered per request so the page no longer ships every
+    // completed project twice over; each list keeps its own page cursor.
+    const lists = [
+      { key: "jrAdminPending", label: "JR Admin — Pending", assignee: "JR Admin", badge: "pending", rows: jrAdminPending },
+      { key: "jrAdminPaid", label: "JR Admin — Paid", assignee: "JR Admin", badge: "ok", rows: jrAdminPaid },
+      { key: "editorPending", label: "Editor — Pending", assignee: "Editor", badge: "pending", rows: editorPending },
+      { key: "editorPaid", label: "Editor — Paid", assignee: "Editor", badge: "ok", rows: editorPaid },
+    ];
+    const requestedList = lists.find((entry) => entry.key === req.query.list);
+    const activeList = requestedList || lists.find((entry) => entry.rows.length > 0) || lists[0];
+    const pager = paginate(activeList.rows.length, parsePage(req.query.page));
+
     res.render("admin/payment-status", {
       pageTitle: "Payment Status",
       activeSection: "payment-status",
-      jrAdminPending: jrAdminPending.map(fmt),
-      jrAdminPaid: jrAdminPaid.map(fmt),
-      editorPending: editorPending.map(fmt),
-      editorPaid: editorPaid.map(fmt),
+      lists: lists.map(({ rows, ...entry }) => ({ ...entry, count: rows.length })),
+      activeList: { key: activeList.key, label: activeList.label, assignee: activeList.assignee },
+      rows: activeList.rows.slice(pager.skip, pager.skip + pager.pageSize).map(fmt),
+      listHref: (key, page = 1) => pageHref("/admin/payment-status", { list: key }, page),
+      pagination: { ...pager, hrefFor: (page) => pageHref("/admin/payment-status", { list: activeList.key }, page) },
       pendingJrAdminCount: jrAdminPending.length,
       pendingEditorCount: editorPending.length,
       paidThisMonth,

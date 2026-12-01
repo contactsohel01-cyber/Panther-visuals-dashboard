@@ -139,8 +139,8 @@ export function setEditorAmount(project, amount) {
   return safe;
 }
 
-export function getDashboardCounts(projects) {
-  const counts = {
+function emptyDashboardCounts() {
+  return {
     new: 0,
     unassigned: 0,
     active: 0,
@@ -149,13 +149,233 @@ export function getDashboardCounts(projects) {
     completed: 0,
     payment: 0,
     paid: 0,
-    total: projects.length,
+    total: 0,
   };
-  for (const p of projects) {
-    const group = getDashboardGroup(p.status);
-    if (counts[group] !== undefined) counts[group]++;
-  }
+}
+
+function accumulateStatusCount(counts, status, amount) {
+  const group = getDashboardGroup(status);
+  if (counts[group] !== undefined) counts[group] += amount;
+  counts.total += amount;
+}
+
+// Counted by MongoDB so callers never load every project document just to size
+// the workflow buckets. Bucket definitions stay in DASHBOARD_GROUPS.
+export async function getDashboardCounts(ProjectModel, filter = {}) {
+  const rows = await ProjectModel.aggregate([
+    { $match: filter },
+    { $group: { _id: "$status", count: { $sum: 1 } } },
+  ]);
+
+  const counts = emptyDashboardCounts();
+  for (const row of rows) accumulateStatusCount(counts, row._id, row.count);
   return counts;
+}
+
+// One pass over projects for every counter the admin dashboard shows. The
+// predicates are the same ones the previous per-metric countDocuments calls
+// used, so the numbers are identical while the round trips are not.
+export async function getDashboardSnapshot(ProjectModel, { istStart, now, withFinancials = false }) {
+  const [snapshot] = await ProjectModel.aggregate([
+    {
+      $facet: {
+        byStatus: [
+    {
+      $group: {
+        _id: "$status",
+        count: { $sum: 1 },
+        // $type guards keep aggregation comparison semantics identical to the
+        // query semantics they replace: a missing date is neither "today" nor
+        // "overdue", exactly as $gte/$lt in a find() never match missing.
+        today: {
+          $sum: {
+            $cond: [
+              { $and: [{ $eq: [{ $type: "$createdAt" }, "date"] }, { $gte: ["$createdAt", istStart] }] },
+              1,
+              0,
+            ],
+          },
+        },
+        overdue: {
+          $sum: {
+            $cond: [
+              {
+                $and: [
+                  { $eq: [{ $type: "$dueDate" }, "date"] },
+                  { $lt: ["$dueDate", now] },
+                ],
+              },
+              1,
+              0,
+            ],
+          },
+        },
+        editorPending: { $sum: { $cond: [{ $eq: ["$payment.editor.status", "pending"] }, 1, 0] } },
+        editorPaid: { $sum: { $cond: [{ $eq: ["$payment.editor.status", "paid"] }, 1, 0] } },
+      },
+    },
+        ],
+        // Only the fields computeFinancialSummary reads, so the dashboard never
+        // ships whole project documents for a money total.
+        financials: withFinancials
+          ? [{ $match: { status: "completed" } }, { $project: { editorAmount: 1, payment: 1 } }]
+          : [],
+      },
+    },
+  ]);
+  const rows = snapshot.byStatus;
+
+  const counts = emptyDashboardCounts();
+  const byStatus = {};
+  let projectsToday = 0;
+  let overdueProjects = 0;
+  let waitingPayment = 0;
+  let paid = 0;
+
+  for (const row of rows) {
+    accumulateStatusCount(counts, row._id, row.count);
+    byStatus[row._id] = row.count;
+    projectsToday += row.today;
+    // The overdue query excluded completed projects and nothing else.
+    if (row._id !== "completed") overdueProjects += row.overdue;
+    if (row._id === "completed") {
+      waitingPayment += row.editorPending;
+      paid += row.editorPaid;
+    }
+  }
+
+  return { counts, byStatus, projectsToday, overdueProjects, waitingPayment, paid, financials: snapshot.financials || [] };
+}
+
+// The dashboard's three project lists in one round trip: recent projects, the
+// next deadlines, and the latest activity entries.
+export async function getDashboardLists(ProjectModel, { now }) {
+  const editorLookup = {
+    $lookup: {
+      from: "users",
+      localField: "assignedEditor",
+      foreignField: "_id",
+      as: "__editor",
+      pipeline: [{ $project: { name: 1, email: 1 } }],
+    },
+  };
+  const clientLookup = {
+    $lookup: {
+      from: "clients",
+      localField: "clientRef",
+      foreignField: "_id",
+      as: "__client",
+      pipeline: [{ $project: { name: 1 } }],
+    },
+  };
+  const resolveRefs = [
+    editorLookup,
+    clientLookup,
+    { $addFields: { assignedEditor: { $first: "$__editor" }, clientRef: { $first: "$__client" } } },
+    { $unset: ["__editor", "__client"] },
+  ];
+
+  const [lists] = await ProjectModel.aggregate([
+    {
+      $facet: {
+        topProjects: [
+          { $sort: { priority: -1, createdAt: -1, _id: -1 } },
+          { $limit: 10 },
+          ...resolveRefs,
+        ],
+        upcomingDeadlines: [
+          { $match: { dueDate: { $gte: now, $ne: null }, status: { $nin: ["completed"] } } },
+          { $sort: { dueDate: 1, _id: 1 } },
+          { $limit: 5 },
+          ...resolveRefs,
+        ],
+        recentActivity: [
+          { $unwind: "$activityTimeline" },
+          { $sort: { "activityTimeline.createdAt": -1 } },
+          { $limit: 8 },
+          {
+            $project: {
+              _id: 0,
+              projectId: "$_id",
+              projectName: 1,
+              action: "$activityTimeline.action",
+              userName: "$activityTimeline.userName",
+              previousStatus: "$activityTimeline.previousStatus",
+              newStatus: "$activityTimeline.newStatus",
+              notes: "$activityTimeline.notes",
+              createdAt: "$activityTimeline.createdAt",
+            },
+          },
+        ],
+      },
+    },
+  ]);
+
+  return lists;
+}
+
+// Per-editor workload in two passes instead of four queries per editor.
+// Returns a Map keyed by editor id; callers attach the rows to their editor list.
+export async function getEditorWorkload(ProjectModel, { now }) {
+  const [facets] = await ProjectModel.aggregate([
+    { $match: { assignedEditor: { $ne: null } } },
+    {
+      $facet: {
+        workload: [
+          {
+            $group: {
+              _id: "$assignedEditor",
+              activeCount: {
+                $sum: { $cond: [{ $in: ["$status", ["assigned", "ongoing"]] }, 1, 0] },
+              },
+              workingCount: { $sum: { $cond: [{ $eq: ["$status", "ongoing"] }, 1, 0] } },
+              pendingPayment: {
+                $sum: {
+                  $cond: [
+                    { $and: [{ $eq: ["$status", "completed"] }, { $eq: ["$payment.editor.status", "pending"] }] },
+                    1,
+                    0,
+                  ],
+                },
+              },
+            },
+          },
+        ],
+        deadlines: [
+          { $match: { dueDate: { $gte: now, $ne: null }, status: { $nin: ["completed"] } } },
+          { $sort: { dueDate: 1 } },
+          {
+            $group: {
+              _id: "$assignedEditor",
+              dueDate: { $first: "$dueDate" },
+              projectName: { $first: "$projectName" },
+            },
+          },
+        ],
+      },
+    },
+  ]);
+
+  const workload = new Map();
+  for (const row of facets.workload) {
+    workload.set(String(row._id), {
+      activeCount: row.activeCount,
+      workingCount: row.workingCount,
+      pendingPayment: row.pendingPayment,
+      upcomingDeadline: null,
+    });
+  }
+  for (const row of facets.deadlines) {
+    const entry = workload.get(String(row._id));
+    if (entry) entry.upcomingDeadline = { dueDate: row.dueDate, projectName: row.projectName };
+  }
+  return workload;
+}
+
+// Only the fields computeFinancialSummary reads, so the existing (bit-exact)
+// money maths is reused without shipping whole project documents.
+export async function loadFinancialInputs(ProjectModel) {
+  return ProjectModel.find({ status: "completed" }).select("status editorAmount payment").lean();
 }
 
 export async function updateEditorAvailability(editorId, UserModel, ProjectModel) {

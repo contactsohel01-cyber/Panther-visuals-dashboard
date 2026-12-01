@@ -1088,6 +1088,8 @@ fieldset.fieldset legend {
 }
 
 .editor-tab {
+  display: inline-block;
+  text-decoration: none;
   padding: 10px 20px;
   border: none;
   background: none;
@@ -2094,6 +2096,26 @@ fieldset.fieldset legend {
   text-align: center;
   color: var(--muted);
   font-size: 13px;
+}
+
+/* ── Pagination ── */
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 16px 4px 4px;
+}
+
+.pager__status {
+  font-size: 13px;
+}
+
+.pager__disabled {
+  opacity: 0.45;
+  pointer-events: none;
 }
 
 /* ── Responsive: Phase 3 additions ── */
