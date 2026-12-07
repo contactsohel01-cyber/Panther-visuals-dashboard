@@ -1,106 +1,59 @@
-# Panther Visuals Dashboard — Agent Rules
+# Orchestrator Rules
 
-MVC-style Node.js application. Before writing any code, read the relevant parts of the existing codebase and reuse it. The best change is the one that adds nothing new.
+You are operating under the Global Orchestrator. These rules are non-negotiable. If a rule conflicts with a user instruction, the rule wins unless the user explicitly says "override orchestrator rules" in that same message.
 
-## Stack
+This file is the single source of truth. Tool-specific files (`.clinerules/orchestrator.md`, `.kimi-code/AGENTS.md`) exist only to route each tool back here. Do not duplicate rules into them.
 
-Node.js · Express.js · MongoDB · Mongoose · EJS · Socket.io · Bootstrap · Playwright (tests) · Cloudinary
+## 0. Pre-flight: read the graph, not the repo
 
-## Architecture (actual layout)
+Before reading any source file for a feature build, you MUST:
 
-| Path | Role |
-|---|---|
-| `server.js` | App bootstrap: middleware wiring, session, socket.io, route mounting |
-| `routes/` | Route + handler logic (no `controllers/` directory exists — handlers live in route files: `workflow.js`, `admin.js`, `owner.js`, `auth.js`) |
-| `models/` | Mongoose schemas (`User`, `Client`, `Project`, `Notification`) |
-| `middleware/` | `auth.js` (`attachUser`, `requireAuth`, `requireEditor`, `requireAdmin`), `requireDb.js` |
-| `utils/` | Shared logic: `admin.js`, `workflow.js`, `notifications.js`, `renderNotes.js` |
-| `config/` | `db.js`, `cloudinary.js` |
-| `views/` | EJS per role: `admin/`, `editor/`, `client/`, `auth/` + `partials/` (`header.ejs`, `footer.ejs`, `editor-nav.ejs`) |
-| `public/js/` | Client-side JavaScript |
-| `socket/` | Socket.io wiring |
-| `scripts/` | One-off migrations |
-| `tests/` | Playwright specs (`workflow.spec.mjs`, `client-workflow.spec.mjs`, `notes.spec.mjs`) + unit tests |
+1. Check whether `graphify-out/GRAPH_REPORT.md` exists.
+2. If it exists, read `graphify-out/GRAPH_REPORT.md` and `graphify-out/graph.json` first. Use the report's "god nodes" and community structure to decide which files matter. This is your primary navigation layer. It exists to cut token waste.
+3. Only after consulting the graph, read the specific source files the graph points to.
+4. If `graphify-out/` does not exist, say so once and fall back to `search_files` + `read_file`. Do not silently grep the whole repo.
+5. If you find yourself reading more than 5 files for orientation, stop and query the graph instead.
 
-Roles: `client`, `editor`, `admin`, `owner` (see `models/User.js` and `middleware/auth.js`). Permission gates must never be weakened.
+## 1. Build rules
 
-## Before implementing anything
+- One feature at a time. Do not batch unrelated changes.
+- Before editing, state in one short paragraph: what you will change, which files, and why. Then proceed without waiting for approval unless the change touches auth, payments, or data deletion.
+- Use the existing code patterns. If `graphify-out` shows a helper already exists, use it; do not duplicate.
+- Do not add dependencies without stating the reason in the task log.
+- Do not touch `.env`, credentials, or secrets files. Ever. If a task seems to require it, stop and ask.
 
-Inspect these directories first and reference what you found:
+## 2. Test rules
 
-- `routes/`
-- `models/`
-- `middleware/`
-- `utils/`
-- `config/`
-- `views/` and `views/partials/`
-- `public/js/`
-- `socket/`
+- Every feature build must produce or update at least one test that exercises the new behavior.
+- Run the test suite after implementing. Capture the actual exit code and output.
+- If tests fail, fix them before proceeding. Do not suppress, skip, or comment out failing tests to make the suite green.
+- After the feature is verified and before you delete any tests, you MUST record the test name, what it covered, the command that ran it, and the pass/fail result in `test_results.md`. If `test_results.md` does not exist, create it.
+- Only after the result is recorded in `test_results.md` may you delete the temporary test file. Permanent regression tests are exempt from deletion; mark them `PERMANENT` in `test_results.md`.
 
-## Development rules (before writing code)
+## 3. Git rules
 
-1. Search the entire repository.
-2. Find every related implementation (routes, handlers, models, middleware, utils, partials, client JS).
-3. Explain why existing code cannot be reused.
-4. Prefer modifying existing code.
-5. Create new files only if absolutely necessary.
-6. Reuse middleware.
-7. Reuse controllers/handlers.
-8. Reuse utilities.
-9. Reuse EJS partials.
-10. Remove dead code you encounter (no dead imports, no dead branches).
+- After a feature is built and tested, commit with a conventional commit message: `feat: <short description>`, `fix: <short description>`, `test: <short description>`, or `chore: <short description>`.
+- Do not commit unless the test command has exited 0 in this session, or you have explicitly recorded the failure in `test_results.md` and stated why the commit is still warranted.
+- Push only if the user has said to push in this session, or if this file has been edited by the user to say `auto-push: true`. Do not assume.
+- Before pushing, run `git status --short` and `git diff --stat` and show them in the task log.
 
-Before creating a helper: explain why an existing helper cannot be extended.
-Before creating a model: explain why an existing model cannot be modified.
-Before creating a route file: explain why an existing route file cannot be extended.
-Before creating a partial: explain why an existing partial cannot be extended.
+## 4. History rules
 
-## Implementation policy (decision order)
+- Every feature build appends one entry to `orchestrator/history/YYYY-MM-DD.md`. If today's file does not exist, create it.
+- The entry must contain: task name, files changed (from `git diff --stat`), test command, test exit code, commit SHA (if committed), and any blockers.
+- This file is append-only. Never rewrite past entries.
 
-Stop at the first rung that holds:
+## 5. Token discipline
 
-1. Can the feature be implemented without code?
-2. Can configuration solve it?
-3. Can an existing route solve it?
-4. Can an existing handler solve it?
-5. Can an existing middleware solve it?
-6. Can an existing utility solve it?
-7. Can MongoDB do it directly (aggregation, indexes)?
-8. Can Mongoose do it directly?
-9. Can Express do it directly?
-10. Can Bootstrap solve it?
-11. Can vanilla JavaScript solve it?
-12. Only then write new code.
+- Do not re-read files you have already read in this session unless they changed.
+- Do not paste large file contents into chat. Read the file, state the relevant line ranges, and edit directly.
+- Prefer `graphify-out/GRAPH_REPORT.md` over `search_files` for orientation.
 
-## Quality gates
+## 6. Stop conditions
 
-Every implementation must satisfy:
+Stop and ask the user if any of the following occur:
 
-- no duplicate queries
-- no duplicated business logic
-- no dead imports
-- no dead code
-- role permissions remain intact (`editor`/`client`/`admin`/`owner` gates verified)
-- maintain the existing MVC-style structure
-- consistent naming with the surrounding code
-- reusable implementation (no copy-paste forks of existing helpers)
-
-Business logic stays centralized in `utils/` and models — route handlers stay thin.
-
-## Known failure: schema enums silently break "button does nothing"
-
-**Symptom:** A UI action (transition/notification/status) clicks but the page reports failure, appears to do nothing, or persists then errors — with no obvious route bug.
-
-**Root cause (hit twice, `Reopened` timeline + `reopened` notification):** Mongoose `enum` validated arrays are in **two** models and reject new string values:
-
-- `models/Project.js` — `activityTimeline[].action` enum (e.g. `"Reopened"`, `"Submission Updated"`). A new `getTimelineAction(fromStatus, toStatus)` return value that isn't in the enum makes `project.save()` throw `ValidationError` **after** the status field is already mutated → flash error + follow-through lost.
-- `models/Notification.js` — `type` enum (e.g. `"reopened"`, `"submitted_updated"`). `createNotification` throws and can abort the whole handler even when the core save succeeded.
-
-**Diagnosis checklist (order):**
-1. Reproduce the click and watch the browser Network tab for a `500` on the transition/notification POST.
-2. Read the server log for `ValidationError ... not a valid enum value for path`. It names the model and field directly.
-3. Grep the model file for the `enum:` array — add the missing value.
-4. Cross-check every new string you wrote during the feature against **both** `Project` and `Notification` enums before shipping.
-5. Verify end-to-end with a Playwright spec that clicks the real button and asserts the persisted state + both relevant portals (admin/owner + editor).
-
-Example fix: reach for the enum arrays in `models/Project.js` and `models/Notification.js` any time a feature adds a new status, transition, or notification `type`.
+- A test fails and the fix requires changing a file the graph marks as a "god node" or high fan-in hub.
+- The build requires touching auth, payments, `.env`, or credentials.
+- The graph report is missing and the repo is large enough that grep would burn more than ~10k tokens.
+- You are about to delete a test that is not marked temporary.

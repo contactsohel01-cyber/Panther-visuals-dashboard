@@ -665,6 +665,91 @@ async function main() {
       assert.equal(legacy.managerCommission.amountConfirmed, false);
       assert.equal(legacy.managerCommission.amount, null);
     });
+
+    // --- Security hardening regression checks ---
+    await check("Security headers include CSP and nosniff", async () => {
+      const res = await request(null, "/");
+      assert.equal(res.status, 200);
+      const csp = res.headers.get("content-security-policy") || "";
+      assert.match(csp, /default-src 'self'/);
+      assert.match(csp, /object-src 'none'/);
+      assert.match(csp, /frame-ancestors 'none'/);
+      assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+    });
+
+    await check("Session cookie is HttpOnly and SameSite=Lax", async () => {
+      const res = await request(null, "/login", {
+        method: "POST",
+        form: { email: "owner@test.com", password: PASSWORD },
+      });
+      assert.equal(res.status, 302);
+      const raw = (typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : [res.headers.get("set-cookie") || ""]).join(";");
+      assert.match(raw, /HttpOnly/i);
+      assert.match(raw, /SameSite=Lax/i);
+    });
+
+    await check("Login rotates the session identifier (session fixation protection)", async () => {
+      const first = await request(null, "/login", {
+        method: "POST",
+        form: { email: "owner@test.com", password: "wrong-password" },
+      });
+      const before = sessionFrom(first);
+      assert.ok(before);
+
+      const second = await request(before, "/login", {
+        method: "POST",
+        form: { email: "owner@test.com", password: PASSWORD },
+      });
+      const after = sessionFrom(second);
+      assert.ok(after);
+      assert.notEqual(after, before);
+    });
+
+    await check("Cross-origin state-changing requests are rejected", async () => {
+      const res = await request(ownerCookie, "/logout", {
+        method: "POST",
+        accept: "application/json",
+        headers: { origin: "https://evil.example" },
+      });
+      assert.equal(res.status, 403);
+
+      // Same-origin logout is still allowed.
+      const ok = await request(ownerCookie, "/logout", {
+        method: "POST",
+        accept: "application/json",
+        headers: { origin: BASE },
+      });
+      assert.equal(ok.status, 302);
+    });
+
+    await check("Search escapes regex metacharacters instead of failing or running wild", async () => {
+      for (const q of ["(", "(a+)+$", "[abc", "a{1,999999}"]) {
+        const res = await request(adminACookie, `/api/search?q=${encodeURIComponent(q)}`, {
+          accept: "application/json",
+        });
+        assert.equal(res.status, 200);
+        await res.json();
+      }
+    });
+
+    await check("Repeated login failures are throttled", async () => {
+      const email = "ratelimit@test.com";
+      for (let i = 0; i < 10; i++) {
+        const res = await request(null, "/login", {
+          method: "POST",
+          accept: "application/json",
+          form: { email, password: "wrong-password" },
+        });
+        assert.equal(res.status, 302);
+      }
+      const blocked = await request(null, "/login", {
+        method: "POST",
+        accept: "application/json",
+        form: { email, password: PASSWORD },
+      });
+      assert.equal(blocked.status, 429);
+      assert.match((await blocked.json()).error, /Too many login attempts/i);
+    });
   } finally {
     if (child.exitCode === null) {
       child.kill("SIGTERM");

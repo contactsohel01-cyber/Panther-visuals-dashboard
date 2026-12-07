@@ -372,18 +372,18 @@ adminRouter.post("/workspace/assign", async (req, res) => {
     return res.json({ success: true });
   } catch (err) {
     console.error("Workspace assign error:", err);
-    return res.status(500).json({ success: false, error: err.message || "Assignment failed." });
+    return res.status(500).json({ success: false, error: "Assignment failed." });
   }
 });
 
 // --- Editors ---
 
 adminRouter.get("/editors", async (req, res) => {
-  const search = String(req.query?.search || "").trim();
+      const search = normalizeQuery(req.query?.search).slice(0, 100);
 
   const filter = { role: "editor" };
   if (search) {
-    const regex = { $regex: search, $options: "i" };
+    const regex = { $regex: escapeRegex(search), $options: "i" };
     filter.$or = [
       { name: regex },
       { email: regex },
@@ -392,7 +392,10 @@ adminRouter.get("/editors", async (req, res) => {
     ];
   }
 
-  const editors = await User.find(filter).sort({ name: 1 }).lean();
+  const editors = await User.find(filter)
+    .select("name email specialization contactNumber upiId availability isActive createdAt")
+    .sort({ name: 1 })
+    .lean();
 
   const activeStatuses = ["assigned", "ongoing", "submitted"];
   const workloadMap = {};
@@ -458,7 +461,7 @@ adminRouter.post("/editors", async (req, res) => {
     return res.redirect("/admin/editors");
   } catch (error) {
     console.error(error);
-    req.flash("error", error.message || "Could not create editor.");
+    req.flash("error", "Could not create editor.");
     return res.redirect("/admin/editors/new");
   }
 });
@@ -471,12 +474,15 @@ adminRouter.get("/editors/:id", async (req, res) => {
 
   if (!editor) { req.flash("error", "Editor not found."); return res.redirect("/admin/editors"); }
 
+  const bankDetails = serializeBankDetailsForDisplay(editor.bankDetails);
+  delete editor.bankDetails;
+
   res.render("admin/vendors/show", {
     pageTitle: editor.name,
     activeSection: "editors",
     vendor: editor,
     // Read-only, masked projection. Full account numbers are never rendered.
-    bankDetails: serializeBankDetailsForDisplay(editor.bankDetails),
+    bankDetails,
     formatMoney,
   });
 });
@@ -488,6 +494,9 @@ adminRouter.get("/editors/:id/edit", async (req, res) => {
   const editor = await User.findOne({ _id: id, role: "editor" }).lean();
 
   if (!editor) { req.flash("error", "Editor not found."); return res.redirect("/admin/editors"); }
+
+  // Bank details are never editable or rendered through the admin editor form.
+  delete editor.bankDetails;
 
   res.render("admin/vendors/form", {
     pageTitle: `Edit ${editor.name}`,
@@ -542,7 +551,7 @@ adminRouter.post("/editors/:id/edit", async (req, res) => {
     return res.redirect("/admin/editors");
   } catch (error) {
     console.error(error);
-    req.flash("error", error.message || "Could not update editor.");
+    req.flash("error", "Could not update editor.");
     return res.redirect(`/admin/editors/${req.params.id}/edit`);
   }
 });
@@ -741,7 +750,10 @@ adminRouter.get("/editor-payments", async (req, res) => {
       return res.redirect("/admin");
     }
 
-    const editors = await User.find({ role: "editor" }).sort({ name: 1 }).lean();
+    const editors = await User.find({ role: "editor" })
+      .select("name upiId availability isActive")
+      .sort({ name: 1 })
+      .lean();
     const editorIds = editors.map((e) => e._id);
 
     const allCompletedProjects = await Project.find({
@@ -841,7 +853,7 @@ adminRouter.post("/editor-payments/:editorId/pay", async (req, res) => {
     return res.json({ success: true });
   } catch (err) {
     console.error("Editor payment error:", err);
-    return res.status(500).json({ error: err.message || "Failed to mark payment." });
+    return res.status(500).json({ error: "Failed to mark payment." });
   }
 });
 
@@ -876,7 +888,7 @@ adminRouter.post("/editor-payments/:editorId/pay-all", async (req, res) => {
     return res.json({ success: true, paid, skipped });
   } catch (err) {
     console.error("Pay all error:", err);
-    return res.status(500).json({ error: err.message || "Failed to mark payments." });
+    return res.status(500).json({ error: "Failed to mark payments." });
   }
 });
 
@@ -914,11 +926,11 @@ function formatDate(d) {
 
 adminRouter.get("/clients", async (req, res) => {
   try {
-    const search = String(req.query.q || "").trim().toLowerCase();
+    const search = normalizeQuery(req.query.q).toLowerCase().slice(0, 100);
     const filter = {};
 
     if (search) {
-      filter.name = { $regex: search, $options: "i" };
+      filter.name = { $regex: escapeRegex(search), $options: "i" };
     }
 
     const clients = await Client.find(filter)
@@ -973,7 +985,9 @@ adminRouter.post("/clients", async (req, res) => {
       return res.redirect("/admin/clients/new");
     }
 
-    const existing = await Client.findOne({ name: { $regex: `^${String(name).trim()}$`, $options: "i" } });
+    const existing = await Client.findOne({
+      name: { $regex: `^${escapeRegex(String(name).trim().slice(0, 200))}$`, $options: "i" },
+    });
     if (existing) {
       req.flash("error", "A client with this name already exists.");
       return res.redirect("/admin/clients/new");
@@ -1016,7 +1030,7 @@ adminRouter.post("/clients", async (req, res) => {
     if (err.code === 11000) {
       req.flash("error", "A client with this name already exists.");
     } else {
-      req.flash("error", err.message || "Could not create client.");
+      req.flash("error", "Could not create client.");
     }
     return res.redirect("/admin/clients/new");
   }
@@ -1130,7 +1144,7 @@ adminRouter.post("/clients/:id/edit", async (req, res) => {
 
     const conflict = await Client.findOne({
       _id: { $ne: client._id },
-      name: { $regex: `^${String(name).trim()}$`, $options: "i" },
+      name: { $regex: `^${escapeRegex(String(name).trim().slice(0, 200))}$`, $options: "i" },
     });
     if (conflict) {
       req.flash("error", "A client with this name already exists.");
@@ -1175,7 +1189,7 @@ adminRouter.post("/clients/:id/edit", async (req, res) => {
     if (err.code === 11000) {
       req.flash("error", "A client with this name already exists.");
     } else {
-      req.flash("error", err.message || "Could not update client.");
+      req.flash("error", "Could not update client.");
     }
     return res.redirect(`/admin/clients/${req.params.id}/edit`);
   }
@@ -1567,7 +1581,7 @@ adminRouter.post("/tutorials", async (req, res) => {
     return res.redirect("/admin/tutorials");
   } catch (err) {
     console.error("Tutorial create error:", err);
-    req.flash("error", err.message || "Could not create tutorial.");
+    req.flash("error", "Could not create tutorial.");
     return res.redirect("/admin/tutorials/new");
   }
 });
@@ -1614,7 +1628,7 @@ adminRouter.post("/tutorials/:id/edit", async (req, res) => {
     return res.redirect("/admin/tutorials");
   } catch (err) {
     console.error("Tutorial update error:", err);
-    req.flash("error", err.message || "Could not update tutorial.");
+    req.flash("error", "Could not update tutorial.");
     return res.redirect(`/admin/tutorials/${req.params.id}/edit`);
   }
 });

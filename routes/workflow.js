@@ -322,7 +322,7 @@ workflowRouter.post(
       return res.redirect(`/admin/projects/${project._id}`);
     } catch (err) {
       console.error("Project creation error:", err);
-      req.flash("error", err.message || "Failed to create project.");
+      req.flash("error", "Failed to create project.");
       return res.redirect("/admin/projects/new");
     }
   },
@@ -706,7 +706,7 @@ workflowRouter.post(
       res.json({ success: true });
     } catch (err) {
       console.error("Feedback error:", err);
-      res.status(500).json({ error: err.message || "Failed to send feedback." });
+      res.status(500).json({ error: "Failed to send feedback." });
     }
   },
 );
@@ -767,7 +767,7 @@ workflowRouter.post(
       res.json({ success: true, projectId: project._id });
     } catch (err) {
       console.error("Complete error:", err);
-      res.status(500).json({ error: err.message || "Failed to complete project." });
+      res.status(500).json({ error: "Failed to complete project." });
     }
   },
 );
@@ -821,7 +821,7 @@ workflowRouter.post(
       res.json({ success: true });
     } catch (err) {
       console.error("Payment done error:", err);
-      res.status(500).json({ error: err.message || "Failed to mark payment as done." });
+      res.status(500).json({ error: "Failed to mark payment as done." });
     }
   },
 );
@@ -1283,7 +1283,7 @@ workflowRouter.post(
       res.json({ success: true, project: { _id: project._id, status: project.status } });
     } catch (err) {
       console.error("Accept error:", err);
-      res.status(500).json({ error: err.message || "Failed to accept project." });
+      res.status(500).json({ error: "Failed to accept project." });
     }
   },
 );
@@ -1380,7 +1380,7 @@ workflowRouter.post(
       res.json({ success: true, project: { _id: project._id, status: project.status, version } });
     } catch (err) {
       console.error("Submit error:", err);
-      res.status(500).json({ error: err.message || "Failed to submit project." });
+      res.status(500).json({ error: "Failed to submit project." });
     }
   },
 );
@@ -1447,14 +1447,16 @@ workflowRouter.get(
   requireEditor,
   async (req, res) => {
     const editor = await User.findById(req.user._id).lean();
+    const bankDetails = serializeBankDetailsForDisplay(editor.bankDetails);
+    // Remove the encrypted payload before the template can see it; only the
+    // masked projection is passed forward.
+    delete editor.bankDetails;
 
     res.render("editor/profile", {
       pageTitle: "My Profile",
       activeSection: "profile",
       editor,
-      // Only a masked projection is rendered; the encrypted value never reaches
-      // the template or the browser.
-      bankDetails: serializeBankDetailsForDisplay(editor.bankDetails),
+      bankDetails,
       bankDetailsUpdatedAt: editor.bankDetailsUpdatedAt || null,
     });
   },
@@ -1511,9 +1513,9 @@ workflowRouter.post(
     } catch (err) {
       console.error("Profile update error:", err);
       if (req.accepts("json")) {
-        return res.json({ success: false, error: err.message || "Failed to update profile." });
+        return res.json({ success: false, error: "Failed to update profile." });
       }
-      req.flash("error", err.message || "Failed to update profile.");
+      req.flash("error", "Failed to update profile.");
       return res.redirect("/editor/profile");
     }
   },
@@ -1779,15 +1781,18 @@ workflowRouter.get(
   requireAuth,
   requireAdmin,
   async (req, res) => {
-    const q = String(req.query.q || "").trim().toLowerCase();
+    const q = String(req.query.q || "").trim().toLowerCase().slice(0, 100);
     if (!q || q.length < 2) return res.json({ projects: [], editors: [] });
 
+    // Escape user input before it becomes a RegExp; length is capped above to
+    // keep pathological patterns out of the query engine.
+    const rx = new RegExp(escapeRegex(q), "i");
     const [projects, editors] = await Promise.all([
       Project.find({
         $or: [
-          { projectName: { $regex: q, $options: "i" } },
-          { "client.name": { $regex: q, $options: "i" } },
-          { notes: { $regex: q, $options: "i" } },
+          { projectName: rx },
+          { "client.name": rx },
+          { notes: rx },
         ],
       })
         .populate("assignedEditor", "name email")
@@ -1797,10 +1802,7 @@ workflowRouter.get(
         .lean(),
       User.find({
         role: "editor",
-        $or: [
-          { name: { $regex: q, $options: "i" } },
-          { email: { $regex: q, $options: "i" } },
-        ],
+        $or: [{ name: rx }, { email: rx }],
       })
         .select("name email availability")
         .limit(5)

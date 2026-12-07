@@ -1,0 +1,26 @@
+{
+  "name": "panther-global-orchestrator",
+  "version": "1.0.0",
+  "description": "Hybrid Global Development Orchestrator for Panther Visuals Dashboard",
+  "type": "module",
+  "main": "cli.js",
+  "bin": {
+    "panther-orchestrator": "./cli.js"
+  },
+  "scripts": {
+    "init": "node cli.js init",
+    "status": "node cli.js status",
+    "scan": "node cli.js scan",
+    "plan": "node cli.js plan",
+    "run": "node cli.js run",
+    "verify": "node cli.js verify",
+    "history": "node cli.js history",
+    "report": "node cli.js report",
+    "resume": "node cli.js resume",
+    "opencode-status": "node cli.js opencode-status"
+  },
+  "dependencies": {},
+  "devDependencies": {},
+  "keywords": ["orchestrator", "opencode", "automation", "panther"],
+  "license": "ISC"
+}

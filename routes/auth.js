@@ -2,6 +2,12 @@ import express from "express";
 import bcrypt from "bcryptjs";
 import { User } from "../models/User.js";
 import { requireDb } from "../middleware/requireDb.js";
+import { establishSession } from "../config/session.js";
+import {
+  clearLoginFailures,
+  loginRateLimit,
+  recordLoginFailure,
+} from "../middleware/security.js";
 
 export const authRouter = express.Router();
 
@@ -39,7 +45,7 @@ authRouter.post("/signup", requireDb, async (req, res) => {
       role: safeRole,
     });
 
-    req.session.userId = String(user._id);
+    await establishSession(req, user._id);
     req.flash("success", "Account created.");
     return res.redirect(dashboardForRole(user));
   } catch (err) {
@@ -53,32 +59,38 @@ authRouter.get("/login", (req, res) => {
   res.render("auth/login", { pageTitle: "Login" });
 });
 
-authRouter.post("/login", requireDb, async (req, res) => {
+authRouter.post("/login", requireDb, loginRateLimit, async (req, res) => {
   try {
     const { email, password } = req.body || {};
     if (!email || !password) {
+      recordLoginFailure(req);
       req.flash("error", "Email and password are required.");
       return res.redirect("/login");
     }
 
     const user = await User.findOne({ email: String(email).toLowerCase().trim() });
     if (!user) {
+      recordLoginFailure(req);
       req.flash("error", "Invalid credentials.");
       return res.redirect("/login");
     }
 
     if (user.isActive === false) {
+      recordLoginFailure(req);
       req.flash("error", "This account has been disabled.");
       return res.redirect("/login");
     }
 
     const ok = await bcrypt.compare(String(password), user.passwordHash);
     if (!ok) {
+      recordLoginFailure(req);
       req.flash("error", "Invalid credentials.");
       return res.redirect("/login");
     }
 
-    req.session.userId = String(user._id);
+    clearLoginFailures(req);
+    // Session fixation protection: rotate the session identifier on login.
+    await establishSession(req, user._id);
     req.flash("success", "Logged in.");
     return res.redirect(dashboardForRole(user));
   } catch (err) {

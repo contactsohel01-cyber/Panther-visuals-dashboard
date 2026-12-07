@@ -1,0 +1,32 @@
+{
+  "repoRoot": ".",
+  "stateDir": "global-orchestrator/state",
+  "reportsDir": "global-orchestrator/reports",
+  "defaultTimeout": 300000,
+  "maxRetries": 3,
+  "retryDelayMs": 2000,
+  "openCodeCommand": "opencode",
+  "openCodeTimeout": 300000,
+  "testCommand": "node --test",
+  "allowedCommands": [
+    "node", "npm", "npx", "git", "ls", "pwd", "cat", "grep",
+    "find", "head", "tail", "wc", "opencode", "playwright",
+    "mkdir", "rm", "cp", "mv", "touch", "echo"
+  ],
+  "dangerousPatterns": [
+    "rm -rf /",
+    "rm -rf *",
+    "sudo",
+    "chmod",
+    "chown",
+    "curl | bash",
+    "wget | bash",
+    "DROP TABLE",
+    "DELETE FROM",
+    "TRUNCATE"
+  ],
+  "sensitivePaths": [
+    ".env", "credentials", "secret", "password", "token",
+    "key", "atlas-credentials"
+  ]
+}

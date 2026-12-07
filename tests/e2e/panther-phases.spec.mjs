@@ -56,6 +56,54 @@ test("Manager cannot open Manager management or the global financial dashboard",
   await expect(page.getByRole("heading", { name: "Financial Dashboard", level: 1 })).toHaveCount(0);
 });
 
+test("Socket.IO rejects anonymous connections and accepts authenticated ones", async ({ page }) => {
+  await page.goto("/login");
+  await page.addScriptTag({ url: "/socket.io/socket.io.js" });
+  const anonymous = await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const socket = window.io({ transports: ["websocket"], reconnection: false, timeout: 5000 });
+        const timer = setTimeout(() => resolve("timeout"), 7000);
+        socket.on("disconnect", (reason) => {
+          clearTimeout(timer);
+          resolve("disconnect:" + reason);
+        });
+        socket.on("connect_error", (err) => {
+          clearTimeout(timer);
+          resolve("connect_error:" + err.message);
+        });
+      }),
+  );
+  expect(anonymous).toMatch(/disconnect|connect_error/);
+
+  await login(page, "editor@test.com");
+  await page.goto("/editor/projects");
+  const authenticated = await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const socket = window.io({ transports: ["websocket"], reconnection: false });
+        const timer = setTimeout(() => {
+          socket.disconnect();
+          resolve("timeout");
+        }, 5000);
+        socket.on("connect", () => {
+          // A client-supplied privileged room join must not matter.
+          socket.emit("role:join", "owner");
+          setTimeout(() => {
+            clearTimeout(timer);
+            resolve(socket.connected ? "connected" : "disconnected");
+            socket.disconnect();
+          }, 500);
+        });
+        socket.on("disconnect", (reason) => {
+          clearTimeout(timer);
+          resolve("disconnect:" + reason);
+        });
+      }),
+  );
+  expect(authenticated).toBe("connected");
+});
+
 test("Editor saves bank details and only sees a masked account number", async ({ page }) => {
   await login(page, "editor@test.com");
   await page.goto("/editor/profile");
