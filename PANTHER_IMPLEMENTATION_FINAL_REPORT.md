@@ -224,6 +224,8 @@ Playwright breakdown: 4 new phase tests plus 98 pre-existing tests. Integration 
 
 ## G. Git report
 
+**Commit:** `e5f6b65` — `feat: complete Owner manager, payment responsibility, financial dashboard, and bank-detail work`. Not pushed (no push authorization). Test logs are committed under `test-logs/`; history is in `orchestrator/history/2026-12-07.md`.
+
 ### Files created
 - `utils/crypto.js`
 - `utils/bankDetails.js`
@@ -265,6 +267,7 @@ None.
 - `AGENTS.md` was already modified before this session and is not part of this work.
 - `global-orchestrator/`, `graphify-out/`, `.clinerules/`, `.kimi-code/`, `FINAL_ORCHESTRATOR_IMPLEMENTATION_REPORT.md`, and `PHASE_1_AUDIT_REPORT.md` are pre-existing untracked artifacts and were left untouched.
 - `.env`, credentials, user data, and unrelated files were not modified.
+- `performance-orchestrator/results/phase6-120.json` is a newly generated local benchmark artifact and remains untracked.
 
 ### Unrelated functionality preserved
 Existing auth flows, project creation/assignment, status transitions, feedback/submissions, notifications, editor earnings/assets, client pages, tutorials, pagination, search, analytics, client management, and existing Admin payment pages continue to render and pass their pre-existing tests.
