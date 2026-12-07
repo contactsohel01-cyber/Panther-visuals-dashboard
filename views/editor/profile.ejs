@@ -22,6 +22,40 @@
       <label for="upiId">UPI ID <span class="muted">(for payments)</span></label>
       <input type="text" id="upiId" name="upiId" value="<%= editor.upiId || '' %>" placeholder="editor@upi">
     </div>
+
+    <h2 class="h2">Bank Details <span class="muted small">(optional)</span></h2>
+    <p class="muted small" style="margin-top:0">Adding a bank account is optional and does not affect UPI payouts.</p>
+
+    <div class="form-group">
+      <label for="accountNumber">Account Number</label>
+      <input type="text" id="accountNumber" name="accountNumber" inputmode="numeric" autocomplete="off" placeholder="<%= bankDetails.hasAccountNumber ? bankDetails.accountNumberMasked : 'Enter account number' %>">
+      <p class="form-hint">Leave blank to keep the current account number. Existing: <strong><%= bankDetails.accountNumberMasked %></strong></p>
+    </div>
+    <div class="form-group">
+      <label for="accountHolderName">Account Holder Name</label>
+      <input type="text" id="accountHolderName" name="accountHolderName" maxlength="120" value="<%= bankDetails.accountHolderName %>">
+    </div>
+    <div class="form-group">
+      <label for="ifscCode">IFSC Code</label>
+      <input type="text" id="ifscCode" name="ifscCode" maxlength="11" value="<%= bankDetails.ifscCode %>" placeholder="HDFC0001234" style="text-transform:uppercase">
+    </div>
+    <div class="form-group">
+      <label for="bankName">Bank Name</label>
+      <input type="text" id="bankName" name="bankName" maxlength="120" value="<%= bankDetails.bankName %>">
+    </div>
+    <div class="form-group">
+      <label for="mobileNumber">Mobile Number</label>
+      <input type="tel" id="mobileNumber" name="mobileNumber" maxlength="10" value="<%= bankDetails.mobileNumber %>" placeholder="10-digit number">
+    </div>
+    <% if (bankDetails.hasAccountNumber || bankDetails.accountHolderName || bankDetails.ifscCode || bankDetails.bankName || bankDetails.mobileNumber) { %>
+      <div class="form-group">
+        <label style="display:flex;align-items:center;gap:8px;font-weight:400">
+          <input type="checkbox" name="clearBankDetails" value="1" style="width:auto"> Clear all bank details
+        </label>
+      </div>
+    <% } %>
+    <p class="muted small" style="margin-top:0">Account numbers are stored encrypted and shown masked.</p>
+
     <div class="form-actions">
       <button class="btn" type="submit">Save Changes</button>
     </div>
@@ -46,7 +80,16 @@
     fetch("/editor/profile", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: fd.get("name"), upiId: fd.get("upiId") }),
+      body: JSON.stringify({
+        name: fd.get("name"),
+        upiId: fd.get("upiId"),
+        accountNumber: fd.get("accountNumber"),
+        accountHolderName: fd.get("accountHolderName"),
+        ifscCode: fd.get("ifscCode"),
+        bankName: fd.get("bankName"),
+        mobileNumber: fd.get("mobileNumber"),
+        clearBankDetails: fd.get("clearBankDetails") ? "1" : "",
+      }),
     })
       .then(function (r) { return r.json(); })
       .then(function (data) {

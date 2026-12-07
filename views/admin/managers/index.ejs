@@ -1,0 +1,71 @@
+<%- include("../../partials/header", { pageTitle }) %>
+<%- include("../partials/layout-start", { activeSection }) %>
+
+<section class="admin-page-head">
+  <div>
+    <p class="eyebrow">Owner controls</p>
+    <h1>Managers</h1>
+    <p class="muted">Managers use the existing Admin role. Only the Owner can create, edit, deactivate, or delete them.</p>
+  </div>
+  <a class="btn" href="/admin/managers/new">Create Manager</a>
+</section>
+
+<div class="card admin-panel">
+  <div style="overflow-x:auto">
+    <table class="table" role="table">
+      <thead>
+        <tr>
+          <th scope="col">Name</th>
+          <th scope="col">Email</th>
+          <th scope="col">Status</th>
+          <th scope="col">Projects</th>
+          <th scope="col">Joined</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% managers.forEach(function (manager) { %>
+          <tr>
+            <td><strong><%= manager.name %></strong></td>
+            <td><%= manager.email %></td>
+            <td>
+              <% if (manager.isActive) { %>
+                <span class="tag tag--ok">Active</span>
+              <% } else { %>
+                <span class="tag tag--danger">Deactivated</span>
+                <% if (manager.disabledAt) { %>
+                  <span class="muted small"><%= new Date(manager.disabledAt).toLocaleDateString("en-IN") %></span>
+                <% } %>
+              <% } %>
+            </td>
+            <td><%= manager.projectCount %></td>
+            <td><%= new Date(manager.createdAt).toLocaleDateString("en-IN") %></td>
+            <td>
+              <div class="flex gap-8 flex-wrap">
+                <a class="btn btn--outline" href="/admin/managers/<%= manager._id %>/edit">Edit</a>
+                <% if (manager.isActive) { %>
+                  <form method="post" action="/admin/managers/<%= manager._id %>/deactivate" class="inline" onsubmit="return confirm('Deactivate this Manager? They will lose access and cannot receive new assignments. Existing projects keep their attribution.')">
+                    <button class="btn btn--ghost" type="submit">Deactivate</button>
+                  </form>
+                <% } else { %>
+                  <form method="post" action="/admin/managers/<%= manager._id %>/activate" class="inline">
+                    <button class="btn btn--ok" type="submit">Activate</button>
+                  </form>
+                <% } %>
+                <form method="post" action="/admin/managers/<%= manager._id %>/delete" class="inline" onsubmit="return confirm('Delete this Manager permanently? This is only allowed when no project references them.')">
+                  <button class="btn btn--danger" type="submit">Delete</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        <% }) %>
+        <% if (managers.length === 0) { %>
+          <tr><td colspan="6" class="muted" style="text-align:center">No Managers yet.</td></tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<%- include("../partials/layout-end") %>
+<%- include("../../partials/footer") %>

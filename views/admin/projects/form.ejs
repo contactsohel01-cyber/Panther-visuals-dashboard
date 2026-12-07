@@ -132,6 +132,19 @@
       </select>
       <p class="form-help">The JR Admin will assign an editor and manage this project.</p>
     </div>
+
+    <div class="form-group" id="editorPayerGroup">
+      <label>Editor Payment Responsibility</label>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;padding:8px 0">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <input type="radio" name="editorPayer" value="owner" checked /> Owner pays the Editor
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <input type="radio" id="managerPayerRadio" name="editorPayer" value="manager" disabled /> Assigned JR Admin pays the Editor
+        </label>
+      </div>
+      <p class="form-help">If a Manager is responsible, only that assigned Manager or the Owner can mark the Editor payment as paid. Choosing a Manager requires "Assign to JR Admin" with an active JR Admin selected.</p>
+    </div>
     <% } %>
 
     <div class="form-group" id="editorSelectGroup" style="<%= currentUser.role === 'owner' && mode === 'create' ? 'display:none' : '' %>">
@@ -526,6 +539,20 @@ function toggleOwnerAssignment() {
   if (adminGroup) adminGroup.style.display = selected === 'admin' ? '' : 'none';
   if (editorGroup) editorGroup.style.display = selected === 'direct' ? '' : (selected === '' ? '' : 'none');
   if (editorAmountGroup) editorAmountGroup.style.display = selected === 'direct' ? '' : 'none';
+
+  // Editor payment responsibility can only be delegated to a Manager when the
+  // project is explicitly assigned to a JR Admin.
+  var managerPayerRadio = document.getElementById('managerPayerRadio');
+  if (managerPayerRadio) {
+    if (selected !== 'admin') {
+      managerPayerRadio.checked = false;
+      var ownerPayerRadio = document.querySelector('input[name="editorPayer"][value="owner"]');
+      if (ownerPayerRadio) ownerPayerRadio.checked = true;
+      managerPayerRadio.disabled = true;
+    } else {
+      managerPayerRadio.disabled = false;
+    }
+  }
   syncEditorAmountRequired(selected);
 }
 <%= (currentUser.role === 'owner' && mode === 'create') ? 'toggleOwnerAssignment();' : '' %>

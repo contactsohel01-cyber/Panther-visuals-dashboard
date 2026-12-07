@@ -27,6 +27,11 @@
       <tr><td>Field</td><td><%= vendor.specialization || "—" %></td></tr>
       <tr><td>Contact</td><td><%= vendor.contactNumber || '<span class="muted">Not set</span>' %></td></tr>
       <tr><td>UPI ID</td><td><% if (vendor.upiId) { %><%= vendor.upiId %><% } else { %>Not Set<% } %></td></tr>
+      <tr><td>Bank Account</td><td><%= bankDetails.accountNumberMasked %></td></tr>
+      <tr><td>Account Holder</td><td><%= bankDetails.accountHolderName || "Not set" %></td></tr>
+      <tr><td>IFSC</td><td><%= bankDetails.ifscCode || "Not set" %></td></tr>
+      <tr><td>Bank</td><td><%= bankDetails.bankName || "Not set" %></td></tr>
+      <tr><td>Mobile</td><td><%= bankDetails.mobileNumber || "Not set" %></td></tr>
       <tr><td>Availability</td><td><span class="tag tag--<%= vendor.availability === 'available' ? 'ok' : vendor.availability === 'busy' ? 'warning' : 'danger' %>"><%= vendor.availability %></span></td></tr>
       <tr><td>Joined</td><td><%= vendor.createdAt?.toLocaleDateString?.() || "" %></td></tr>
     </table>

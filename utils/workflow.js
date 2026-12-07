@@ -1,3 +1,4 @@
+import { Project } from "../models/Project.js";
 import { createNotification, broadcastDashboardUpdate } from "./notifications.js";
 
 const STATUSES = [
@@ -401,47 +402,95 @@ export async function updateEditorAvailability(editorId, UserModel, ProjectModel
   }
 }
 
-export async function markPayoutPaid(project, user, who) {
+export async function markPayoutPaid(project, user, who, options = {}) {
   if (who !== "admin" && who !== "editor") {
-    return { ok: false, error: "Invalid payment target." };
+    return { ok: false, status: 400, error: "Invalid payment target." };
   }
   if (project.status !== "completed") {
-    return { ok: false, error: "Only completed projects can receive payment." };
+    return { ok: false, status: 400, error: "Only completed projects can receive payment." };
   }
   if (isPayoutPaid(project, who)) {
-    return { ok: false, error: `Payment to ${who === "admin" ? "Admin" : "Editor"} already completed.` };
+    return {
+      ok: false,
+      status: 409,
+      error: `Payment to ${who === "admin" ? "Admin" : "Editor"} already completed.`,
+    };
   }
 
-  project.payment[who].status = "paid";
-  project.payment[who].paidAt = new Date();
-  project.payment[who].paidBy = user._id;
-
   const paidAmount = getEditorAmount(project);
-  const label = who === "admin" ? "Admin" : "Editor";
-  project.activityTimeline.push({
-    action: `Payment made to ${label}`,
-    user: user._id,
-    userName: user.name,
-    previousStatus: project.status,
-    newStatus: project.status,
-    notes: `Payment of ₹${paidAmount} marked as paid to ${label}`,
-  });
+  if (!Number.isFinite(paidAmount) || paidAmount < 0) {
+    return { ok: false, status: 400, error: "Invalid payment amount." };
+  }
 
-  await project.save();
-  await broadcastDashboardUpdate(project);
+  const label = who === "admin" ? "Admin" : "Editor";
+  const now = new Date();
+  const actualPayer = who === "editor" ? (options.actualPayer || "owner") : null;
+  const note = who === "editor" ? String(options.note || "").trim() : "";
+
+  const set = {
+    [`payment.${who}.status`]: "paid",
+    [`payment.${who}.paidAt`]: now,
+    [`payment.${who}.paidBy`]: user._id,
+  };
+  const push = {
+    activityTimeline: {
+      action: `Payment made to ${label}`,
+      user: user._id,
+      userName: user.name,
+      previousStatus: project.status,
+      newStatus: project.status,
+      notes: `Payment of ₹${paidAmount} marked as paid to ${label}`,
+    },
+  };
+
+  if (who === "editor") {
+    set["payment.editor.actualPayer"] = actualPayer;
+    set["payment.editor.note"] = note;
+    push["payment.editor.history"] = {
+      amount: paidAmount,
+      action: "paid",
+      actualPayer,
+      note,
+      recordedBy: user._id,
+      recordedAt: now,
+    };
+  }
+
+  // Conditional update closes the double-payment race: only the first request
+  // that observes a non-paid payout can transition it. A concurrent second
+  // request matches no document and is reported as already completed.
+  const updated = await Project.findOneAndUpdate(
+    {
+      _id: project._id,
+      status: "completed",
+      [`payment.${who}.status`]: { $ne: "paid" },
+    },
+    { $set: set, $push: push },
+    { new: true, runValidators: true },
+  );
+
+  if (!updated) {
+    return {
+      ok: false,
+      status: 409,
+      error: `Payment to ${label} already completed.`,
+    };
+  }
+
+  await broadcastDashboardUpdate(updated);
 
   if (who === "editor") {
     await createNotification({
       recipientRole: "editor",
-      project: project._id,
-      title: `Payment completed: "${project.projectName}"`,
+      project: updated._id,
+      title: `Payment completed: "${updated.projectName}"`,
       message: `Payment of ₹${paidAmount} has been processed.`,
       type: "payment_done",
-      actionUrl: `/editor/projects/${project._id}`,
+      actionUrl: `/editor/projects/${updated._id}`,
     });
   }
 
-  return { ok: true };
+  return { ok: true, project: updated };
 }
 
 export function computeEditorPayments(editors, completedProjects) {

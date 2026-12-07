@@ -12,6 +12,11 @@ import { notifyProjectAssigned, broadcastDashboardUpdate, broadcastProjectCounts
 import { requireDb } from "../middleware/requireDb.js";
 import { requireAuth, requireAdmin } from "../middleware/auth.js";
 import { normalizeQuery, normalizeField, startOfIstDay, normalizeTutorialInput, parsePage, paginate, escapeRegex, pageHref } from "../utils/admin.js";
+import { serializeBankDetailsForDisplay } from "../utils/bankDetails.js";
+import {
+  evaluateEditorPaymentPermission,
+  OWNER_OVERRIDE_NOTE,
+} from "../utils/financials.js";
 
 export const adminRouter = express.Router();
 
@@ -470,6 +475,8 @@ adminRouter.get("/editors/:id", async (req, res) => {
     pageTitle: editor.name,
     activeSection: "editors",
     vendor: editor,
+    // Read-only, masked projection. Full account numbers are never rendered.
+    bankDetails: serializeBankDetailsForDisplay(editor.bankDetails),
     formatMoney,
   });
 });
@@ -737,12 +744,19 @@ adminRouter.get("/editor-payments", async (req, res) => {
     const editors = await User.find({ role: "editor" }).sort({ name: 1 }).lean();
     const editorIds = editors.map((e) => e._id);
 
-    const completedProjects = await Project.find({
+    const allCompletedProjects = await Project.find({
       assignedEditor: { $in: editorIds },
       status: "completed",
     })
       .populate("clientRef", "name")
       .lean();
+
+    // Paid history stays visible, but pending payouts are limited to what this
+    // Manager is actually authorized to pay (never Owner-responsible projects).
+    const completedProjects = allCompletedProjects.filter((project) => {
+      if (isPayoutPaid(project, "editor")) return true;
+      return evaluateEditorPaymentPermission(req.user, project).allowed;
+    });
 
     const rows = computeEditorPayments(editors, completedProjects);
     const totalOutstanding = rows.reduce((s, r) => s + r.pendingAmount, 0);
@@ -812,9 +826,17 @@ adminRouter.post("/editor-payments/:editorId/pay", async (req, res) => {
       return res.status(400).json({ error: "Project is not assigned to this editor." });
     }
 
-    const result = await markPayoutPaid(project, req.user, "editor");
+    const permission = evaluateEditorPaymentPermission(req.user, project);
+    if (!permission.allowed) {
+      return res.status(permission.status).json({ error: permission.error });
+    }
+
+    const result = await markPayoutPaid(project, req.user, "editor", {
+      actualPayer: permission.actualPayer,
+      note: permission.override ? OWNER_OVERRIDE_NOTE : String(req.body?.note || "").trim(),
+    });
     if (!result.ok) {
-      return res.status(400).json({ error: result.error });
+      return res.status(result.status || 400).json({ error: result.error });
     }
     return res.json({ success: true });
   } catch (err) {
@@ -837,11 +859,21 @@ adminRouter.post("/editor-payments/:editorId/pay-all", async (req, res) => {
     });
 
     let paid = 0;
+    let skipped = 0;
     for (const project of projects) {
-      const result = await markPayoutPaid(project, req.user, "editor");
+      const permission = evaluateEditorPaymentPermission(req.user, project);
+      if (!permission.allowed) {
+        skipped++;
+        continue;
+      }
+      const result = await markPayoutPaid(project, req.user, "editor", {
+        actualPayer: permission.actualPayer,
+        note: permission.override ? OWNER_OVERRIDE_NOTE : "",
+      });
       if (result.ok) paid++;
+      else skipped++;
     }
-    return res.json({ success: true, paid });
+    return res.json({ success: true, paid, skipped });
   } catch (err) {
     console.error("Pay all error:", err);
     return res.status(500).json({ error: err.message || "Failed to mark payments." });

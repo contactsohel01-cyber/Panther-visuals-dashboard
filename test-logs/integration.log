@@ -1,0 +1,43 @@
+MongoDB connected to mongodb://127.0.0.1:37409/
+Server running on http://localhost:7895
+(node:150209) [DEP0044] DeprecationWarning: The `util.isArray` API is deprecated. Please use `Array.isArray()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+PASS  Owner and Manager can log in
+PASS  Deactivated Manager cannot log in or access the admin workspace
+PASS  Owner can open Manager management UI
+PASS  Admin/Manager cannot list Managers via direct API
+PASS  Admin/Manager cannot create a Manager through the API
+PASS  Owner creates a Manager (Admin technical role, active account)
+PASS  Owner edits a Manager
+PASS  Owner deactivates a Manager using isActive/disabledAt
+PASS  Deactivated Manager cannot be assigned to a new project
+PASS  Manager deletion is blocked when historical projects reference them
+PASS  Unreferenced Manager can be safely deleted
+PASS  Owner project creation records Manager attribution and payer responsibility
+PASS  Admin-created projects default Editor payment responsibility to Owner
+PASS  Admin cannot pay an Owner-responsible Editor payment
+PASS  Editor cannot mark any Editor payment paid
+PASS  A Manager from another project cannot pay
+PASS  Assigned Manager can pay a Manager-responsible Editor payment
+PASS  Duplicate payment attempts are rejected without double counting
+PASS  Owner override records Owner as actual payer and keeps Manager responsibility
+PASS  Owner can pay Owner-responsible and legacy projects
+PASS  Assigned Manager can pay a second Manager-responsible project
+PASS  Payment activity and editor notification are preserved
+PASS  Admin cannot configure Manager commission
+PASS  Owner records an explicit confirmed commission without inventing a calculation
+PASS  Commission payment is atomic and idempotent
+PASS  Owner financial dashboard reconciles independent fixtures
+PASS  Admin/Manager cannot access the global financial dashboard
+PASS  Editor cannot access the global financial dashboard
+PASS  Bulk editor-payment endpoint cannot bypass Owner responsibility
+PASS  Bulk editor-payment endpoint works for an authorized Manager payout
+PASS  Pay-all skips payments the Manager is not authorized to make
+PASS  Editor can save optional bank details; response is masked
+PASS  Invalid bank details are rejected
+PASS  Editor bank page and Admin editor view never expose the full account number
+PASS  Editor profile updates only the authenticated editor
+PASS  Existing Owner/Admin/Editor pages still render
+PASS  Legacy project documents remain readable with new optional fields
+
+Integration summary: 37/37 passed

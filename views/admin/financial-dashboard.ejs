@@ -1,0 +1,241 @@
+<%- include("../partials/header", { pageTitle }) %>
+<%- include("./partials/layout-start", { activeSection }) %>
+
+<section class="admin-page-head">
+  <div>
+    <p class="eyebrow">Owner controls</p>
+    <h1>Financial Dashboard</h1>
+    <p class="muted">Global Editor payouts, Manager commissions, and work assignment overview.</p>
+  </div>
+  <a class="btn btn--outline" href="/admin">Back to Dashboard</a>
+</section>
+
+<section class="admin-metrics">
+  <article class="card admin-metric">
+    <p class="muted small">Client Revenue (completed)</p>
+    <h2><%= formatMoney(totals.revenue) %></h2>
+  </article>
+  <article class="card admin-metric">
+    <p class="muted small">Editor Cost (completed)</p>
+    <h2><%= formatMoney(totals.editorCost) %></h2>
+  </article>
+  <article class="card admin-metric">
+    <p class="muted small">Profit (Client − Editor)</p>
+    <h2 style="color:<%= totals.profit >= 0 ? 'var(--success)' : 'var(--danger)' %>"><%= formatMoney(totals.profit) %></h2>
+  </article>
+  <article class="card admin-metric">
+    <p class="muted small">Completed Projects</p>
+    <h2><%= totals.completedCount %></h2>
+  </article>
+  <article class="card admin-metric">
+    <p class="muted small">Editor Payable</p>
+    <h2><%= formatMoney(editorPayments.totalPayable) %></h2>
+  </article>
+  <article class="card admin-metric">
+    <p class="muted small">Editor Paid</p>
+    <h2><%= formatMoney(editorPayments.totalPaid) %></h2>
+  </article>
+  <article class="card admin-metric">
+    <p class="muted small">Editor Outstanding</p>
+    <h2 style="color:<%= editorPayments.outstanding > 0 ? 'var(--danger)' : 'var(--success)' %>"><%= formatMoney(editorPayments.outstanding) %></h2>
+  </article>
+  <article class="card admin-metric">
+    <p class="muted small">Commission Earned (confirmed)</p>
+    <h2><%= formatMoney(commissions.totalEarned) %></h2>
+  </article>
+  <article class="card admin-metric">
+    <p class="muted small">Commission Pending</p>
+    <h2><%= formatMoney(commissions.totalPending) %></h2>
+  </article>
+</section>
+
+<div class="card admin-panel">
+  <h2 class="h2 mt-0">Editor Payments — By Editor</h2>
+  <div style="overflow-x:auto">
+    <table class="table">
+      <thead><tr><th>Editor</th><th>Projects</th><th>Payable</th><th>Paid</th><th>Pending</th></tr></thead>
+      <tbody>
+        <% editorPayments.byEditor.forEach(function (row) { %>
+          <tr>
+            <td><strong><%= row.editorName %></strong></td>
+            <td><%= row.projectCount %></td>
+            <td><%= formatMoney(row.payable) %></td>
+            <td><%= formatMoney(row.paid) %></td>
+            <td><%= formatMoney(row.pending) %></td>
+          </tr>
+        <% }) %>
+        <% if (editorPayments.byEditor.length === 0) { %>
+          <tr><td colspan="5" class="muted" style="text-align:center">No completed projects yet.</td></tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card admin-panel">
+  <h2 class="h2 mt-0">Editor Payment History</h2>
+  <div style="overflow-x:auto">
+    <table class="table">
+      <thead>
+        <tr><th>Project</th><th>Editor</th><th>Amount</th><th>Status</th><th>Responsible</th><th>Actual Payer</th><th>Recorded By</th><th>Paid On</th><th>Note</th></tr>
+      </thead>
+      <tbody>
+        <% editorPayments.rows.forEach(function (row) { %>
+          <tr>
+            <td><a href="/admin/projects/<%= row.projectId %>"><%= row.projectName %></a></td>
+            <td><%= row.editorName %></td>
+            <td><%= formatMoney(row.amount) %></td>
+            <td><span class="tag tag--<%= row.status === 'paid' ? 'ok' : 'pending' %>"><%= row.status %></span></td>
+            <td><%= row.responsiblePayer === "manager" ? ("Manager" + (row.responsibleManagerName ? " — " + row.responsibleManagerName : "")) : "Owner" %></td>
+            <td><%= row.actualPayer ? (row.actualPayer === "owner" ? "Owner" : "Manager") : "—" %></td>
+            <td><%= row.paidByName || "—" %></td>
+            <td><%= row.paidAt ? new Date(row.paidAt).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }) : "—" %></td>
+            <td><%= row.note || "—" %></td>
+          </tr>
+        <% }) %>
+        <% if (editorPayments.rows.length === 0) { %>
+          <tr><td colspan="9" class="muted" style="text-align:center">No completed projects yet.</td></tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card admin-panel">
+  <h2 class="h2 mt-0">Manager Commissions</h2>
+  <p class="muted small">
+    Commissions are only summed when the Owner has recorded a confirmed explicit amount.
+    Method configuration alone never produces a calculated value.
+    Unconfirmed project commissions: <strong><%= commissions.unconfirmedCount %></strong>.
+  </p>
+  <div style="overflow-x:auto">
+    <table class="table">
+      <thead><tr><th>Manager</th><th>Confirmed projects</th><th>Earned</th><th>Paid</th><th>Pending</th><th>Unconfirmed</th></tr></thead>
+      <tbody>
+        <% commissions.byManager.forEach(function (row) { %>
+          <tr>
+            <td><strong><%= row.managerName %></strong></td>
+            <td><%= row.confirmedProjects %></td>
+            <td><%= formatMoney(row.earned) %></td>
+            <td><%= formatMoney(row.paid) %></td>
+            <td><%= formatMoney(row.pending) %></td>
+            <td><%= row.unconfirmedProjects %></td>
+          </tr>
+        <% }) %>
+        <% if (commissions.byManager.length === 0) { %>
+          <tr><td colspan="6" class="muted" style="text-align:center">No Manager-attributed projects yet.</td></tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 class="h3">Commission Breakdown by Project</h3>
+  <div style="overflow-x:auto">
+    <table class="table">
+      <thead><tr><th>Project</th><th>Manager</th><th>Method</th><th>Amount</th><th>Status</th><th>Paid On</th></tr></thead>
+      <tbody>
+        <% commissions.rows.forEach(function (row) { %>
+          <tr>
+            <td><a href="/admin/projects/<%= row.projectId %>"><%= row.projectName %></a></td>
+            <td><%= row.managerName %></td>
+            <td><%= row.rateType %><%= row.rateValue !== null && row.rateValue !== undefined ? (" (" + row.rateValue + ")") : "" %></td>
+            <td><%= row.amount === null || row.amount === undefined ? "Not calculated" : formatMoney(row.amount) %></td>
+            <td><span class="tag tag--<%= row.status === 'paid' ? 'ok' : row.status === 'pending' ? 'pending' : 'muted' %>"><%= row.status %></span></td>
+            <td><%= row.paidAt ? new Date(row.paidAt).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }) : "—" %></td>
+          </tr>
+        <% }) %>
+        <% if (commissions.rows.length === 0) { %>
+          <tr><td colspan="6" class="muted" style="text-align:center">No commissions recorded.</td></tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="admin-grid--two">
+  <div class="card">
+    <h2 class="h2 mt-0">Work by Editor</h2>
+    <div style="overflow-x:auto">
+      <table class="table">
+        <thead><tr><th>Editor</th><th>Assigned</th><th>Active</th><th>Completed</th></tr></thead>
+        <tbody>
+          <% work.editors.forEach(function (row) { %>
+            <tr><td><%= row.editorName %></td><td><%= row.assignedCount %></td><td><%= row.activeCount %></td><td><%= row.completedCount %></td></tr>
+          <% }) %>
+          <% if (work.editors.length === 0) { %>
+            <tr><td colspan="4" class="muted" style="text-align:center">No assignments yet.</td></tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <h2 class="h2 mt-0">Projects by Manager</h2>
+    <div style="overflow-x:auto">
+      <table class="table">
+        <thead><tr><th>Manager</th><th>Projects</th><th>Completed</th></tr></thead>
+        <tbody>
+          <% work.managers.forEach(function (row) { %>
+            <tr><td><%= row.managerName %></td><td><%= row.projectCount %></td><td><%= row.completedCount %></td></tr>
+          <% }) %>
+          <% if (work.managers.length === 0) { %>
+            <tr><td colspan="3" class="muted" style="text-align:center">No Manager-attributed projects yet.</td></tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card admin-panel">
+  <h2 class="h2 mt-0">All Project Assignments</h2>
+  <p class="muted small">Every project with its Editor and Manager attribution, status, and Editor payment state.</p>
+  <div style="overflow-x:auto">
+    <table class="table">
+      <thead><tr><th>Project</th><th>Client</th><th>Editor</th><th>Manager</th><th>Status</th><th>Editor Amount</th><th>Editor Payment</th></tr></thead>
+      <tbody>
+        <% work.assignments.forEach(function (row) { %>
+          <tr>
+            <td><a href="/admin/projects/<%= row.projectId %>"><%= row.projectName %></a></td>
+            <td><%= row.clientName %></td>
+            <td><%= row.editorName %></td>
+            <td><%= row.managerName %></td>
+            <td><%= formatStatus(row.status) %></td>
+            <td><%= formatMoney(row.editorAmount) %></td>
+            <td><span class="tag tag--<%= row.editorPaymentStatus === 'paid' ? 'ok' : 'pending' %>"><%= row.editorPaymentStatus %></span></td>
+          </tr>
+        <% }) %>
+        <% if (work.assignments.length === 0) { %>
+          <tr><td colspan="7" class="muted" style="text-align:center">No projects yet.</td></tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card admin-panel">
+  <h2 class="h2 mt-0">Project Financial Breakdown (completed)</h2>
+  <div style="overflow-x:auto">
+    <table class="table">
+      <thead><tr><th>Project</th><th>Client</th><th>Client Amount</th><th>Editor Amount</th><th>Profit</th><th>Editor Payment</th></tr></thead>
+      <tbody>
+        <% projectRows.forEach(function (row) { %>
+          <tr>
+            <td><a href="/admin/projects/<%= row.projectId %>"><%= row.projectName %></a></td>
+            <td><%= row.clientName %></td>
+            <td><%= formatMoney(row.clientAmount) %></td>
+            <td><%= formatMoney(row.editorAmount) %></td>
+            <td style="color:<%= row.profit >= 0 ? 'var(--success)' : 'var(--danger)' %>"><%= formatMoney(row.profit) %></td>
+            <td><span class="tag tag--<%= row.editorPaymentStatus === 'paid' ? 'ok' : 'pending' %>"><%= row.editorPaymentStatus %></span></td>
+          </tr>
+        <% }) %>
+        <% if (projectRows.length === 0) { %>
+          <tr><td colspan="6" class="muted" style="text-align:center">No completed projects yet.</td></tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<%- include("./partials/layout-end") %>
+<%- include("../partials/footer") %>

@@ -1,0 +1,691 @@
+// End-to-end backend integration test for the Panther phases.
+// Starts an in-memory MongoDB, seeds deterministic fixtures, spawns the real
+// Express app, and exercises the authorization/financial matrix over HTTP.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import mongoose from "mongoose";
+import bcrypt from "bcryptjs";
+import { MongoMemoryServer } from "mongodb-memory-server";
+
+import { User } from "../../models/User.js";
+import { Project } from "../../models/Project.js";
+import { Client } from "../../models/Client.js";
+import { Notification } from "../../models/Notification.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, "../..");
+const PORT = 7895;
+const BASE = `http://127.0.0.1:${PORT}`;
+const BANK_KEY = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+const PASSWORD = "password123";
+
+const results = [];
+async function check(name, fn) {
+  try {
+    await fn();
+    results.push({ name, ok: true });
+    console.log(`PASS  ${name}`);
+  } catch (err) {
+    results.push({ name, ok: false, error: err });
+    console.log(`FAIL  ${name}\n      ${err.message}`);
+  }
+}
+
+function sessionFrom(res) {
+  const list = typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : [];
+  const raw = list[0] || res.headers.get("set-cookie");
+  return raw ? raw.split(";")[0] : null;
+}
+
+async function request(cookie, urlPath, options = {}) {
+  const headers = { ...(options.headers || {}) };
+  if (cookie) headers.cookie = cookie;
+  if (options.accept) headers.accept = options.accept;
+  let body;
+  if (options.form) {
+    headers["content-type"] = "application/x-www-form-urlencoded";
+    body = new URLSearchParams(options.form).toString();
+  } else if (options.json !== undefined) {
+    headers["content-type"] = "application/json";
+    body = JSON.stringify(options.json);
+  }
+  return fetch(BASE + urlPath, {
+    method: options.method || "GET",
+    headers,
+    body,
+    redirect: "manual",
+  });
+}
+
+async function login(email, password = PASSWORD) {
+  const res = await request(null, "/login", {
+    method: "POST",
+    form: { email, password },
+  });
+  return { res, cookie: sessionFrom(res) || null };
+}
+
+function waitForServer(child) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("server start timed out")), 30000);
+    child.stdout.on("data", (data) => {
+      const text = data.toString();
+      process.stdout.write(text);
+      if (text.includes("Server running on")) {
+        clearTimeout(timer);
+        resolve();
+      }
+    });
+    child.stderr.on("data", (data) => process.stderr.write(data.toString()));
+    child.on("exit", (code) => {
+      clearTimeout(timer);
+      reject(new Error(`server exited early with code ${code}`));
+    });
+  });
+}
+
+async function main() {
+  const mongod = await MongoMemoryServer.create();
+  const uri = mongod.getUri();
+  await mongoose.connect(uri);
+
+  const passwordHash = await bcrypt.hash(PASSWORD, 10);
+  const owner = await User.create({ name: "Owner", email: "owner@test.com", passwordHash, role: "owner", isActive: true });
+  const managerA = await User.create({ name: "Manager A", email: "mana@test.com", passwordHash, role: "admin", isActive: true });
+  const managerB = await User.create({ name: "Manager B", email: "manb@test.com", passwordHash, role: "admin", isActive: true });
+  const deactivated = await User.create({ name: "Manager Off", email: "manoff@test.com", passwordHash, role: "admin", isActive: false, disabledAt: new Date() });
+  const editor = await User.create({ name: "Editor One", email: "editor@test.com", passwordHash, role: "editor", isActive: true, upiId: "editor@upi" });
+  const otherEditor = await User.create({ name: "Editor Two", email: "editor2@test.com", passwordHash, role: "editor", isActive: true, upiId: "other@upi" });
+  const client = await Client.create({ name: "Test Client", createdBy: owner._id });
+
+  const makeProject = (name, overrides = {}) =>
+    Project.create({
+      client: { name: client.name },
+      clientRef: client._id,
+      projectName: name,
+      status: "completed",
+      assignedEditor: editor._id,
+      manager: managerA._id,
+      ownerAssignment: "admin",
+      ownerAdmin: managerA._id,
+      editorAmount: 1000,
+      payment: {
+        clientAmount: 5000,
+        amount: 5000,
+        editorAmount: 1000,
+        editor: { status: "pending", responsiblePayer: "owner", responsibleManager: managerA._id },
+      },
+      completedAt: new Date(),
+      createdBy: owner._id,
+      ...overrides,
+    });
+
+  const pOwnerResp = await makeProject("Owner Responsible");
+  const pUnpaidOwnerResp = await makeProject("Owner Responsible Unpaid", {
+    editorAmount: 800,
+    payment: {
+      clientAmount: 4000,
+      amount: 4000,
+      editorAmount: 800,
+      editor: { status: "pending", responsiblePayer: "owner", responsibleManager: managerA._id },
+    },
+  });
+  const pManagerResp = await makeProject("Manager Responsible Paid", {
+    editorAmount: 2000,
+    payment: {
+      clientAmount: 7000,
+      amount: 7000,
+      editorAmount: 2000,
+      editor: { status: "pending", responsiblePayer: "manager", responsibleManager: managerA._id },
+    },
+  });
+  const pManagerResp2 = await makeProject("Manager Responsible Cross Check", {
+    editorAmount: 600,
+    payment: {
+      clientAmount: 3500,
+      amount: 3500,
+      editorAmount: 600,
+      editor: { status: "pending", responsiblePayer: "manager", responsibleManager: managerA._id },
+    },
+  });
+  const pManagerBResp = await makeProject("Manager B Responsible", {
+    editorAmount: 500,
+    manager: managerB._id,
+    ownerAdmin: managerB._id,
+    payment: {
+      clientAmount: 3000,
+      amount: 3000,
+      editorAmount: 500,
+      editor: { status: "pending", responsiblePayer: "manager", responsibleManager: managerB._id },
+    },
+  });
+  const pLegacy = await makeProject("Legacy Completed", {
+    editorAmount: 300,
+    manager: undefined,
+    ownerAdmin: undefined,
+    payment: { clientAmount: 1200, amount: 1200, editorAmount: 300, editor: { status: "pending" } },
+  });
+  const pManagerPending = await makeProject("Manager Pending", {
+    editorAmount: 700,
+    payment: {
+      clientAmount: 2500,
+      amount: 2500,
+      editorAmount: 700,
+      editor: { status: "pending", responsiblePayer: "manager", responsibleManager: managerA._id },
+    },
+  });
+  const pPendingAssign = await Project.create({
+    client: { name: client.name },
+    clientRef: client._id,
+    projectName: "Pending Assignment",
+    status: "pending_assignment",
+    manager: managerA._id,
+    ownerAdmin: managerA._id,
+    ownerAssignment: "admin",
+    createdBy: owner._id,
+    payment: { clientAmount: 100, amount: 100, editorAmount: 0 },
+  });
+
+  const child = spawn("node", ["server.js"], {
+    cwd: ROOT,
+    env: {
+      ...process.env,
+      MONGODB_URI: uri,
+      PORT: String(PORT),
+      SESSION_SECRET: "integration-secret",
+      BANK_DETAILS_KEY: BANK_KEY,
+      NODE_ENV: "test",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+
+  try {
+    await waitForServer(child);
+
+    // --- Authentication baseline ---
+    const ownerLogin = await login("owner@test.com");
+    const ownerCookie = ownerLogin.cookie;
+    const adminALogin = await login("mana@test.com");
+    const adminACookie = adminALogin.cookie;
+    const adminBLogin = await login("manb@test.com");
+    const adminBCookie = adminBLogin.cookie;
+    const editorLogin = await login("editor@test.com");
+    const editorCookie = editorLogin.cookie;
+    const offLogin = await login("manoff@test.com");
+
+    await check("Owner and Manager can log in", async () => {
+      assert.ok(ownerCookie);
+      assert.ok(adminACookie);
+      assert.equal(ownerLogin.res.status, 302);
+      assert.equal(adminALogin.res.status, 302);
+    });
+
+    await check("Deactivated Manager cannot log in or access the admin workspace", async () => {
+      assert.equal(offLogin.res.status, 302);
+      assert.equal(offLogin.res.headers.get("location"), "/login");
+      const denied = await request(offLogin.cookie, "/admin/workspace");
+      assert.equal(denied.status, 302);
+      assert.equal(denied.headers.get("location"), "/login");
+      const res = await request(adminACookie, "/admin/workspace");
+      assert.equal(res.status, 200);
+    });
+
+    // --- Phase 1: Manager management ---
+    await check("Owner can open Manager management UI", async () => {
+      const res = await request(ownerCookie, "/admin/managers");
+      assert.equal(res.status, 200);
+      assert.match(await res.text(), /Managers/);
+    });
+
+    await check("Admin/Manager cannot list Managers via direct API", async () => {
+      const res = await request(adminACookie, "/admin/managers", { accept: "application/json" });
+      assert.equal(res.status, 403);
+      assert.equal((await res.json()).error, "Owner access only.");
+    });
+
+    await check("Admin/Manager cannot create a Manager through the API", async () => {
+      const before = await User.countDocuments({ email: "created-by-admin@test.com" });
+      const res = await request(adminACookie, "/admin/managers", {
+        method: "POST",
+        accept: "application/json",
+        form: { name: "Nope", email: "created-by-admin@test.com", password: "password123" },
+      });
+      assert.equal(res.status, 403);
+      assert.equal(await User.countDocuments({ email: "created-by-admin@test.com" }), before);
+    });
+
+    const createdManagerEmail = "newmanager@test.com";
+    let createdManagerId = null;
+    await check("Owner creates a Manager (Admin technical role, active account)", async () => {
+      const res = await request(ownerCookie, "/admin/managers", {
+        method: "POST",
+        accept: "application/json",
+        form: { name: "New Manager", email: createdManagerEmail, password: "password123" },
+      });
+      assert.equal(res.status, 201);
+      const body = await res.json();
+      createdManagerId = body.manager.id;
+      const doc = await User.findById(createdManagerId);
+      assert.equal(doc.role, "admin");
+      assert.equal(doc.isActive, true);
+      assert.equal(doc.isManager, undefined);
+      assert.equal(doc.managerStatus, undefined);
+      assert.equal(doc.disabledAt, null);
+    });
+
+    await check("Owner edits a Manager", async () => {
+      const res = await request(ownerCookie, `/admin/managers/${createdManagerId}/edit`, {
+        method: "POST",
+        accept: "application/json",
+        form: { name: "Renamed Manager", email: createdManagerEmail },
+      });
+      assert.equal(res.status, 200);
+      const doc = await User.findById(createdManagerId);
+      assert.equal(doc.name, "Renamed Manager");
+    });
+
+    await check("Owner deactivates a Manager using isActive/disabledAt", async () => {
+      const res = await request(ownerCookie, `/admin/managers/${createdManagerId}/deactivate`, {
+        method: "POST",
+        accept: "application/json",
+      });
+      assert.equal(res.status, 200);
+      const doc = await User.findById(createdManagerId);
+      assert.equal(doc.isActive, false);
+      assert.ok(doc.disabledAt instanceof Date);
+    });
+
+    await check("Deactivated Manager cannot be assigned to a new project", async () => {
+      const before = await Project.countDocuments({ projectName: "Deactivated Manager Assignment" });
+      const res = await request(ownerCookie, "/admin/projects", {
+        method: "POST",
+        form: {
+          clientMode: "existing",
+          clientId: String(client._id),
+          clientName: client.name,
+          projectName: "Deactivated Manager Assignment",
+          type: "Short",
+          projectFilesLink: "https://drive.google.com/files",
+          ownerAssignment: "admin",
+          ownerAdmin: String(deactivated._id),
+          editorPayer: "manager",
+          clientAmount: "1000",
+        },
+      });
+      assert.equal(res.status, 302);
+      assert.equal(res.headers.get("location"), "/admin/projects/new");
+      assert.equal(await Project.countDocuments({ projectName: "Deactivated Manager Assignment" }), before);
+    });
+
+    await check("Manager deletion is blocked when historical projects reference them", async () => {
+      const res = await request(ownerCookie, `/admin/managers/${managerA._id}/delete`, {
+        method: "POST",
+        accept: "application/json",
+      });
+      assert.equal(res.status, 409);
+      assert.ok(await User.findById(managerA._id));
+    });
+
+    await check("Unreferenced Manager can be safely deleted", async () => {
+      const res = await request(ownerCookie, `/admin/managers/${createdManagerId}/delete`, {
+        method: "POST",
+        accept: "application/json",
+      });
+      assert.equal(res.status, 200);
+      assert.equal(await User.findById(createdManagerId), null);
+    });
+
+    await check("Owner project creation records Manager attribution and payer responsibility", async () => {
+      const res = await request(ownerCookie, "/admin/projects", {
+        method: "POST",
+        form: {
+          clientMode: "existing",
+          clientId: String(client._id),
+          clientName: client.name,
+          projectName: "Owner Created Manager Payer",
+          type: "Short",
+          projectFilesLink: "https://drive.google.com/files",
+          ownerAssignment: "admin",
+          ownerAdmin: String(managerA._id),
+          editorPayer: "manager",
+          clientAmount: "4000",
+        },
+      });
+      assert.equal(res.status, 302);
+      const location = res.headers.get("location");
+      assert.match(location, /^\/admin\/projects\/[a-f0-9]{24}$/);
+      const project = await Project.findById(location.split("/").pop());
+      assert.equal(String(project.manager), String(managerA._id));
+      assert.equal(String(project.ownerAdmin), String(managerA._id));
+      assert.equal(project.payment.editor.responsiblePayer, "manager");
+      assert.equal(String(project.payment.editor.responsibleManager), String(managerA._id));
+    });
+
+    await check("Admin-created projects default Editor payment responsibility to Owner", async () => {
+      const res = await request(adminACookie, "/admin/projects", {
+        method: "POST",
+        form: {
+          clientMode: "existing",
+          clientId: String(client._id),
+          clientName: client.name,
+          projectName: "Admin Created Default Responsibility",
+          type: "Short",
+          projectFilesLink: "https://drive.google.com/files",
+          clientAmount: "2222",
+        },
+      });
+      assert.equal(res.status, 302);
+      const location = res.headers.get("location");
+      const project = await Project.findById(location.split("/").pop());
+      assert.equal(project.payment.editor.responsiblePayer, "owner");
+      assert.equal(project.manager, null);
+    });
+
+    // --- Phase 3: Editor payment authorization ---
+    const pay = (cookie, projectId, body) =>
+      request(cookie, `/admin/projects/${projectId}/payment-done/editor`, {
+        method: "POST",
+        accept: "application/json",
+        json: body || {},
+      });
+
+    await check("Admin cannot pay an Owner-responsible Editor payment", async () => {
+      const res = await pay(adminACookie, pUnpaidOwnerResp._id);
+      assert.equal(res.status, 403);
+    });
+
+    await check("Editor cannot mark any Editor payment paid", async () => {
+      const res = await pay(editorCookie, pUnpaidOwnerResp._id);
+      assert.equal(res.status, 403);
+      const doc = await Project.findById(pUnpaidOwnerResp._id);
+      assert.equal(doc.payment.editor.status, "pending");
+    });
+
+    await check("A Manager from another project cannot pay", async () => {
+      const res = await pay(adminBCookie, pManagerResp2._id);
+      assert.equal(res.status, 403);
+    });
+
+    await check("Assigned Manager can pay a Manager-responsible Editor payment", async () => {
+      const res = await pay(adminACookie, pManagerResp._id, { note: "UPI ref 123" });
+      assert.equal(res.status, 200);
+      const doc = await Project.findById(pManagerResp._id);
+      assert.equal(doc.payment.editor.status, "paid");
+      assert.equal(doc.payment.editor.actualPayer, "manager");
+      assert.equal(doc.payment.editor.responsiblePayer, "manager");
+      assert.equal(String(doc.payment.editor.paidBy), String(managerA._id));
+      assert.equal(doc.payment.editor.note, "UPI ref 123");
+      assert.equal(doc.payment.editor.history.length, 1);
+      assert.equal(doc.payment.editor.history[0].amount, 2000);
+    });
+
+    await check("Duplicate payment attempts are rejected without double counting", async () => {
+      const res = await pay(adminACookie, pManagerResp._id);
+      assert.equal(res.status, 409);
+      const doc = await Project.findById(pManagerResp._id);
+      assert.equal(doc.payment.editor.history.length, 1);
+    });
+
+    await check("Owner override records Owner as actual payer and keeps Manager responsibility", async () => {
+      const res = await pay(ownerCookie, pManagerBResp._id, { note: "attempted override text" });
+      assert.equal(res.status, 200);
+      const doc = await Project.findById(pManagerBResp._id);
+      assert.equal(doc.payment.editor.responsiblePayer, "manager");
+      assert.equal(String(doc.payment.editor.responsibleManager), String(managerB._id));
+      assert.equal(doc.payment.editor.actualPayer, "owner");
+      assert.equal(doc.payment.editor.note, "Payment made by Owner.");
+      assert.equal(String(doc.payment.editor.paidBy), String(owner._id));
+    });
+
+    await check("Owner can pay Owner-responsible and legacy projects", async () => {
+      const r1 = await pay(ownerCookie, pOwnerResp._id);
+      assert.equal(r1.status, 200);
+      const r2 = await pay(ownerCookie, pLegacy._id);
+      assert.equal(r2.status, 200);
+      const legacy = await Project.findById(pLegacy._id);
+      assert.equal(legacy.payment.editor.actualPayer, "owner");
+    });
+
+    await check("Assigned Manager can pay a second Manager-responsible project", async () => {
+      const res = await pay(adminACookie, pManagerResp2._id);
+      assert.equal(res.status, 200);
+    });
+
+    await check("Payment activity and editor notification are preserved", async () => {
+      const doc = await Project.findById(pManagerResp._id);
+      assert.ok(doc.activityTimeline.some((entry) => entry.action === "Payment made to Editor"));
+      const notifications = await Notification.find({ project: pManagerResp._id, type: "payment_done" });
+      assert.ok(notifications.length >= 1);
+    });
+
+    // --- Phase 2/4: Commission + dashboard ---
+    await check("Admin cannot configure Manager commission", async () => {
+      const res = await request(adminACookie, `/admin/projects/${pManagerResp._id}/commission`, {
+        method: "POST",
+        accept: "application/json",
+        form: { rateType: "fixed", rateValue: "500", amount: "400", amountConfirmed: "on" },
+      });
+      assert.equal(res.status, 403);
+    });
+
+    await check("Owner records an explicit confirmed commission without inventing a calculation", async () => {
+      const before = await request(ownerCookie, "/admin/financial-dashboard", { accept: "application/json" });
+      const beforeBody = await before.json();
+      assert.equal(beforeBody.commissions.totalEarned, 0);
+      assert.equal(beforeBody.commissions.unconfirmedCount >= 1, true);
+
+      const res = await request(ownerCookie, `/admin/projects/${pManagerResp._id}/commission`, {
+        method: "POST",
+        accept: "application/json",
+        form: { rateType: "fixed", rateValue: "500", amount: "400", amountConfirmed: "on", note: "Agreed flat fee" },
+      });
+      assert.equal(res.status, 200);
+      const doc = await Project.findById(pManagerResp._id);
+      assert.equal(doc.managerCommission.amountConfirmed, true);
+      assert.equal(doc.managerCommission.amount, 400);
+      assert.equal(doc.managerCommission.status, "pending");
+      assert.ok(doc.managerCommission.history.length >= 1);
+    });
+
+    await check("Commission payment is atomic and idempotent", async () => {
+      const first = await request(ownerCookie, `/admin/projects/${pManagerResp._id}/commission/paid`, {
+        method: "POST",
+        accept: "application/json",
+      });
+      assert.equal(first.status, 200);
+      const second = await request(ownerCookie, `/admin/projects/${pManagerResp._id}/commission/paid`, {
+        method: "POST",
+        accept: "application/json",
+      });
+      assert.equal(second.status, 409);
+    });
+
+    let ownerDashboard = null;
+    await check("Owner financial dashboard reconciles independent fixtures", async () => {
+      const res = await request(ownerCookie, "/admin/financial-dashboard", { accept: "application/json" });
+      assert.equal(res.status, 200);
+      ownerDashboard = await res.json();
+
+      // Revenue/editor cost/profit are computed from completed projects only.
+      assert.equal(ownerDashboard.totals.revenue, 5000 + 4000 + 7000 + 3500 + 3000 + 1200 + 2500);
+      assert.equal(ownerDashboard.totals.editorCost, 1000 + 800 + 2000 + 600 + 500 + 300 + 700);
+      assert.equal(ownerDashboard.totals.profit, ownerDashboard.totals.revenue - ownerDashboard.totals.editorCost);
+
+      assert.equal(ownerDashboard.editorPayments.totalPayable, 1000 + 800 + 2000 + 600 + 500 + 300 + 700);
+      assert.equal(ownerDashboard.editorPayments.totalPaid, 1000 + 2000 + 600 + 500 + 300);
+      assert.equal(ownerDashboard.editorPayments.outstanding, 800 + 700);
+      assert.equal(
+        ownerDashboard.editorPayments.totalPayable - ownerDashboard.editorPayments.totalPaid,
+        ownerDashboard.editorPayments.outstanding,
+      );
+
+      assert.equal(ownerDashboard.commissions.totalEarned, 400);
+      assert.equal(ownerDashboard.commissions.totalPaid, 400);
+      assert.equal(ownerDashboard.commissions.totalPending, 0);
+    });
+
+    await check("Admin/Manager cannot access the global financial dashboard", async () => {
+      const res = await request(adminACookie, "/admin/financial-dashboard", { accept: "application/json" });
+      assert.equal(res.status, 403);
+    });
+
+    await check("Editor cannot access the global financial dashboard", async () => {
+      const res = await request(editorCookie, "/admin/financial-dashboard", { accept: "application/json" });
+      assert.equal(res.status, 403);
+    });
+
+    await check("Bulk editor-payment endpoint cannot bypass Owner responsibility", async () => {
+      const res = await request(adminACookie, `/admin/editor-payments/${editor._id}/pay`, {
+        method: "POST",
+        accept: "application/json",
+        json: { projectId: String(pUnpaidOwnerResp._id) },
+      });
+      assert.equal(res.status, 403);
+      const doc = await Project.findById(pUnpaidOwnerResp._id);
+      assert.equal(doc.payment.editor.status, "pending");
+    });
+
+    await check("Bulk editor-payment endpoint works for an authorized Manager payout", async () => {
+      const res = await request(adminACookie, `/admin/editor-payments/${editor._id}/pay`, {
+        method: "POST",
+        accept: "application/json",
+        json: { projectId: String(pManagerPending._id) },
+      });
+      assert.equal(res.status, 200);
+      const doc = await Project.findById(pManagerPending._id);
+      assert.equal(doc.payment.editor.status, "paid");
+      assert.equal(doc.payment.editor.actualPayer, "manager");
+    });
+
+    await check("Pay-all skips payments the Manager is not authorized to make", async () => {
+      const res = await request(adminACookie, `/admin/editor-payments/${editor._id}/pay-all`, {
+        method: "POST",
+        accept: "application/json",
+      });
+      assert.equal(res.status, 200);
+      const body = await res.json();
+      assert.equal(body.paid, 0);
+      assert.equal(body.skipped, 1);
+      const doc = await Project.findById(pUnpaidOwnerResp._id);
+      assert.equal(doc.payment.editor.status, "pending");
+    });
+
+    // --- Phase 5: Bank details ---
+    await check("Editor can save optional bank details; response is masked", async () => {
+      const res = await request(editorCookie, "/editor/profile", {
+        method: "POST",
+        accept: "application/json",
+        json: {
+          name: "Editor One",
+          upiId: "editor@upi",
+          accountNumber: "123456789012",
+          accountHolderName: "Editor One",
+          ifscCode: "HDFC0001234",
+          bankName: "HDFC Bank",
+          mobileNumber: "9876543210",
+        },
+      });
+      assert.equal(res.status, 200);
+      const body = await res.json();
+      assert.equal(body.success, true);
+      assert.equal(body.bankDetails.accountNumberMasked, "•••• •••• 9012");
+      assert.equal(JSON.stringify(body).includes("123456789012"), false);
+
+      const doc = await User.findById(editor._id).lean();
+      assert.ok(doc.bankDetails.accountNumberEnc.startsWith("v1:"));
+      assert.equal(doc.bankDetails.accountNumberLast4, "9012");
+      assert.equal(JSON.stringify(doc).includes("123456789012"), false);
+      assert.equal(doc.upiId, "editor@upi");
+    });
+
+    await check("Invalid bank details are rejected", async () => {
+      const res = await request(editorCookie, "/editor/profile", {
+        method: "POST",
+        accept: "application/json",
+        json: { name: "Editor One", upiId: "editor@upi", ifscCode: "BADIFSC" },
+      });
+      assert.equal(res.status, 200);
+      const body = await res.json();
+      assert.equal(body.success, false);
+      assert.match(body.error, /IFSC/);
+    });
+
+    await check("Editor bank page and Admin editor view never expose the full account number", async () => {
+      const editorPage = await request(editorCookie, "/editor/profile");
+      const editorHtml = await editorPage.text();
+      assert.equal(editorPage.status, 200);
+      assert.match(editorHtml, /•••• •••• 9012/);
+      assert.equal(editorHtml.includes("123456789012"), false);
+
+      const adminPage = await request(adminACookie, `/admin/editors/${editor._id}`);
+      const adminHtml = await adminPage.text();
+      assert.equal(adminPage.status, 200);
+      assert.match(adminHtml, /•••• •••• 9012/);
+      assert.equal(adminHtml.includes("123456789012"), false);
+    });
+
+    await check("Editor profile updates only the authenticated editor", async () => {
+      await request(editorCookie, "/editor/profile", {
+        method: "POST",
+        accept: "application/json",
+        json: { name: "Editor One", upiId: "editor@upi", accountHolderName: "Editor One" },
+      });
+      const other = await User.findById(otherEditor._id).lean();
+      assert.equal(other.upiId, "other@upi");
+      assert.equal(other.name, "Editor Two");
+    });
+
+    // --- Regression: existing pages still render ---
+    await check("Existing Owner/Admin/Editor pages still render", async () => {
+      const pages = [
+        [ownerCookie, "/admin/workspace"],
+        [ownerCookie, "/admin"],
+        [ownerCookie, "/admin/projects"],
+        [ownerCookie, "/admin/projects/" + pPendingAssign._id],
+        [adminACookie, "/admin/workspace"],
+        [adminACookie, "/admin/editors"],
+        [editorCookie, "/editor/projects"],
+        [editorCookie, "/editor/earnings"],
+        [editorCookie, "/editor/profile"],
+      ];
+      for (const [cookie, url] of pages) {
+        const res = await request(cookie, url);
+        assert.equal(res.status, 200, `${url} returned ${res.status}`);
+      }
+    });
+
+    await check("Legacy project documents remain readable with new optional fields", async () => {
+      const legacy = await Project.findById(pLegacy._id).lean();
+      assert.equal(legacy.payment.clientAmount, 1200);
+      assert.equal(legacy.payment.editorAmount, 300);
+      assert.equal(legacy.payment.editor.status, "paid");
+      assert.equal(legacy.payment.admin.status, "pending");
+      assert.equal(legacy.managerCommission.amountConfirmed, false);
+      assert.equal(legacy.managerCommission.amount, null);
+    });
+  } finally {
+    if (child.exitCode === null) {
+      child.kill("SIGTERM");
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, 5000);
+        child.on("exit", () => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
+    }
+    await mongoose.disconnect();
+    await mongod.stop();
+  }
+
+  const failed = results.filter((row) => !row.ok);
+  console.log(`\nIntegration summary: ${results.length - failed.length}/${results.length} passed`);
+  if (failed.length) process.exitCode = 1;
+}
+
+main().catch((err) => {
+  console.error("Integration harness error:", err);
+  process.exitCode = 1;
+});

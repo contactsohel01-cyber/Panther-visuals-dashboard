@@ -35,14 +35,75 @@ const payoutSchema = new mongoose.Schema({
   paidBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
 }, { _id: false });
 
+// Audit entries for the editor payout. The payout itself stays the single
+// source of truth in payment.editor.status/paidAt/paidBy; history is additive.
+const editorPaymentHistorySchema = new mongoose.Schema(
+  {
+    amount: { type: Number, default: 0, min: 0 },
+    action: { type: String, enum: ["recorded", "paid"], default: "paid" },
+    actualPayer: { type: String, enum: ["owner", "manager", null], default: null },
+    note: { type: String, default: "" },
+    recordedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    recordedAt: { type: Date, default: Date.now },
+  },
+  { _id: true },
+);
+
+// Editor payouts carry responsibility/attribution on top of the legacy payout
+// fields. Defaults keep every historical project readable without migration.
+const editorPayoutSchema = new mongoose.Schema(
+  {
+    status: { type: String, enum: ["pending", "paid"], default: "pending" },
+    paidAt: { type: Date, default: null },
+    paidBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    responsiblePayer: { type: String, enum: ["owner", "manager"], default: "owner" },
+    responsibleManager: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    actualPayer: { type: String, enum: ["owner", "manager", null], default: null },
+    note: { type: String, default: "" },
+    history: { type: [editorPaymentHistorySchema], default: [] },
+  },
+  { _id: false },
+);
+
 const paymentSchema = new mongoose.Schema({
   amount: { type: Number, default: 0, min: 0 },
   clientAmount: { type: Number, default: 0, min: 0 },
   editorAmount: { type: Number, default: 0, min: 0 },
   upiId: { type: String, default: "" },
   admin: { type: payoutSchema, default: () => ({}) },
-  editor: { type: payoutSchema, default: () => ({}) },
+  editor: { type: editorPayoutSchema, default: () => ({}) },
 }, { _id: false });
+
+const commissionHistorySchema = new mongoose.Schema(
+  {
+    action: { type: String, enum: ["configured", "recorded", "paid"], default: "recorded" },
+    amount: { type: Number, default: null },
+    rateType: { type: String, default: "unconfirmed" },
+    rateValue: { type: Number, default: null },
+    note: { type: String, default: "" },
+    recordedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    recordedAt: { type: Date, default: Date.now },
+  },
+  { _id: true },
+);
+
+// Project-specific Manager commission. Deliberately rate-agnostic: no amount is
+// ever derived until the Owner confirms a calculation method and records one.
+const managerCommissionSchema = new mongoose.Schema(
+  {
+    manager: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    rateType: { type: String, enum: ["unconfirmed", "fixed", "percentage"], default: "unconfirmed" },
+    rateValue: { type: Number, default: null, min: 0 },
+    amount: { type: Number, default: null, min: 0 },
+    amountConfirmed: { type: Boolean, default: false },
+    status: { type: String, enum: ["pending", "paid"], default: "pending" },
+    paidAt: { type: Date, default: null },
+    paidBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    note: { type: String, default: "" },
+    history: { type: [commissionHistorySchema], default: [] },
+  },
+  { _id: false },
+);
 
 const timelineEntrySchema = new mongoose.Schema(
   {
@@ -84,6 +145,10 @@ const projectSchema = new mongoose.Schema(
       required: true,
     },
     assignedEditor: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    // Manager (technical role "admin") attributed to this project. `ownerAdmin`
+    // remains for backward compatibility; new writes keep both in sync.
+    manager: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    managerCommission: { type: managerCommissionSchema, default: () => ({}) },
     editorAmount: { type: Number, default: 0, min: 0 },
     field: {
       type: String,

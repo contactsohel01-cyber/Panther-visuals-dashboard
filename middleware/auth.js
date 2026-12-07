@@ -54,7 +54,24 @@ export function requireEditor(req, res, next) {
 
 export function requireAdmin(req, res, next) {
   if (!req.user || (req.user.role !== "admin" && req.user.role !== "owner")) {
+    if (req.accepts(["html", "json"]) === "json") {
+      return res.status(403).json({ error: "Admin access only." });
+    }
     req.flash("error", "Admin access only.");
+    return res.redirect("/");
+  }
+  return next();
+}
+
+// Owner-only gate. HTML form/UI requests keep the existing flash + redirect
+// convention; direct API/JSON requests get a hard 403 so they cannot be
+// mistaken for a successful navigation.
+export function requireOwner(req, res, next) {
+  if (!req.user || req.user.role !== "owner") {
+    if (req.accepts(["html", "json"]) === "json") {
+      return res.status(403).json({ error: "Owner access only." });
+    }
+    req.flash("error", "Owner access only.");
     return res.redirect("/");
   }
   return next();

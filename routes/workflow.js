@@ -9,6 +9,17 @@ import { requireDb } from "../middleware/requireDb.js";
 import { requireAuth, requireAdmin, requireEditor } from "../middleware/auth.js";
 import { normalizeField, normalizeProjectType, normalizeQuery, parsePage, paginate, pageHref } from "../utils/admin.js";
 import {
+  evaluateEditorPaymentPermission,
+  getCommissionState,
+  OWNER_OVERRIDE_NOTE,
+} from "../utils/financials.js";
+import {
+  applyBankDetails,
+  describeBankStorageRequirement,
+  serializeBankDetailsForDisplay,
+  validateBankDetails,
+} from "../utils/bankDetails.js";
+import {
   isValidStatus,
   canTransition,
   getBadgeColor,
@@ -108,6 +119,7 @@ workflowRouter.post(
         paymentAmount,
         ownerAssignment,
         ownerAdmin,
+        editorPayer,
         clientAmount,
         editorAmount,
         clientMode,
@@ -165,6 +177,29 @@ workflowRouter.post(
       const isOwnerAssignAdmin = ownerAssignment === "admin";
       const isOwnerAssignDirect = ownerAssignment === "direct";
 
+      // Manager attribution and payer responsibility are Owner-only decisions.
+      // A deactivated Manager can never receive a new assignment.
+      let selectedManagerId = "";
+      if (req.user.role === "owner" && isOwnerAssignAdmin && ownerAdmin) {
+        if (!mongoose.isValidObjectId(ownerAdmin)) {
+          req.flash("error", "Invalid JR Admin selection.");
+          return res.redirect("/admin/projects/new");
+        }
+        const manager = await User.findOne({ _id: ownerAdmin, role: "admin", isActive: true });
+        if (!manager) {
+          req.flash("error", "Selected JR Admin is inactive or no longer available.");
+          return res.redirect("/admin/projects/new");
+        }
+        selectedManagerId = String(manager._id);
+      }
+
+      const wantsManagerResponsibility = req.user.role === "owner" && editorPayer === "manager";
+      if (wantsManagerResponsibility && !selectedManagerId) {
+        req.flash("error", "Select an active JR Admin before assigning Editor payment responsibility to a Manager.");
+        return res.redirect("/admin/projects/new");
+      }
+      const responsiblePayer = wantsManagerResponsibility ? "manager" : "owner";
+
       if (req.user.role === "owner" && isOwnerAssignDirect && assignedEditor) {
         const eaInput = String(editorAmount ?? "").trim();
         if (eaInput === "" || isNaN(Number(editorAmount)) || Number(editorAmount) < 0) {
@@ -177,7 +212,15 @@ workflowRouter.post(
       const ea = req.user.role === "owner"
         ? (isOwnerAssignDirect ? (Number(editorAmount) || 0) : 0)
         : (Number(editorAmount) || 0);
-      const paymentData = { amount: ca, clientAmount: ca, editorAmount: ea };
+      const paymentData = {
+        amount: ca,
+        clientAmount: ca,
+        editorAmount: ea,
+        editor: {
+          responsiblePayer,
+          responsibleManager: selectedManagerId || null,
+        },
+      };
 
       let client = null;
       if (clientMode === "existing" && clientId && mongoose.isValidObjectId(clientId)) {
@@ -218,7 +261,8 @@ workflowRouter.post(
         editorAmount: ea,
         status: isOwnerAssignDirect && assignedEditor ? "assigned" : "pending_assignment",
         ownerAssignment: req.user.role === "owner" ? (ownerAssignment || null) : null,
-        ownerAdmin: isOwnerAssignAdmin && ownerAdmin ? ownerAdmin : null,
+        manager: selectedManagerId || null,
+        ownerAdmin: selectedManagerId || null,
         createdBy: req.user._id,
       });
 
@@ -378,6 +422,9 @@ workflowRouter.get(
     const project = await Project.findById(id)
       .populate("assignedEditor", "name email availability upiId")
       .populate("createdBy", "name")
+      .populate("manager", "name email")
+      .populate("ownerAdmin", "name email")
+      .populate("payment.editor.paidBy", "name")
       .populate("clientRef", "name");
 
     if (!project) {
@@ -411,6 +458,7 @@ workflowRouter.get(
       allowedTransitions,
       projectNotifications,
       profit,
+      commission: getCommissionState(project),
       formatStatus,
       getBadgeColor,
       formatMoney: (v) => `₹${Number(v || 0).toFixed(2)}`,
@@ -749,9 +797,25 @@ workflowRouter.post(
         return res.status(404).json({ error: "Project not found." });
       }
 
-      const result = await markPayoutPaid(project, req.user, who);
+      let options = {};
+      if (who === "editor") {
+        const permission = evaluateEditorPaymentPermission(req.user, project);
+        if (!permission.allowed) {
+          return res.status(permission.status).json({ error: permission.error });
+        }
+        options = {
+          actualPayer: permission.actualPayer,
+          // The Owner override note is mandatory and exact; never trust a
+          // client-supplied replacement for it.
+          note: permission.override
+            ? OWNER_OVERRIDE_NOTE
+            : String(req.body?.note || "").trim(),
+        };
+      }
+
+      const result = await markPayoutPaid(project, req.user, who, options);
       if (!result.ok) {
-        return res.status(400).json({ error: result.error });
+        return res.status(result.status || 400).json({ error: result.error });
       }
 
       res.json({ success: true });
@@ -1388,6 +1452,10 @@ workflowRouter.get(
       pageTitle: "My Profile",
       activeSection: "profile",
       editor,
+      // Only a masked projection is rendered; the encrypted value never reaches
+      // the template or the browser.
+      bankDetails: serializeBankDetailsForDisplay(editor.bankDetails),
+      bankDetailsUpdatedAt: editor.bankDetailsUpdatedAt || null,
     });
   },
 );
@@ -1399,7 +1467,7 @@ workflowRouter.post(
   requireEditor,
   async (req, res) => {
     try {
-      const { name, upiId } = req.body;
+      const { name, upiId, clearBankDetails } = req.body;
       const editor = await User.findById(req.user._id);
 
       if (name && String(name).trim()) {
@@ -1407,10 +1475,36 @@ workflowRouter.post(
       }
       editor.upiId = String(upiId || "").trim();
 
+      // Bank details are always scoped to the authenticated editor; there is no
+      // route parameter that could point at another user.
+      const bankInput = {
+        accountNumber: req.body?.accountNumber,
+        accountHolderName: req.body?.accountHolderName,
+        ifscCode: req.body?.ifscCode,
+        bankName: req.body?.bankName,
+        mobileNumber: req.body?.mobileNumber,
+      };
+      const { errors, values } = validateBankDetails(bankInput);
+      if (errors.length) {
+        if (req.accepts("json")) return res.json({ success: false, error: errors[0] });
+        req.flash("error", errors[0]);
+        return res.redirect("/editor/profile");
+      }
+      const storageError = describeBankStorageRequirement(values);
+      if (storageError) {
+        if (req.accepts("json")) return res.json({ success: false, error: storageError });
+        req.flash("error", storageError);
+        return res.redirect("/editor/profile");
+      }
+      applyBankDetails(editor, values, { clearAll: String(clearBankDetails || "") === "1" });
+
       await editor.save();
 
       if (req.accepts("json")) {
-        return res.json({ success: true });
+        return res.json({
+          success: true,
+          bankDetails: serializeBankDetailsForDisplay(editor.bankDetails),
+        });
       }
       req.flash("success", "Profile updated.");
       return res.redirect("/editor/profile");

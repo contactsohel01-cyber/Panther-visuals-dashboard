@@ -1,8 +1,12 @@
 import express from "express";
+import bcrypt from "bcryptjs";
+import mongoose from "mongoose";
 import { Project } from "../models/Project.js";
 import { User } from "../models/User.js";
 import { requireDb } from "../middleware/requireDb.js";
-import { requireAuth, requireAdmin } from "../middleware/auth.js";
+import { requireAuth, requireAdmin, requireOwner } from "../middleware/auth.js";
+import { buildFinancialDashboard, getCommissionState } from "../utils/financials.js";
+import { normalizeQuery } from "../utils/admin.js";
 import {
   formatStatus,
   getDashboardCounts,
@@ -144,6 +148,404 @@ ownerRouter.get("/payment-status", async (req, res) => {
     });
   } catch (err) {
     console.error("Payment status error:", err);
+    req.flash("error", "Something went wrong.");
+    return res.redirect("/admin");
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Manager management (Owner only)
+// Manager == existing technical role "admin". Activation reuses isActive /
+// disabledAt; no parallel status field exists.
+// ---------------------------------------------------------------------------
+
+async function managerProjectCounts(managerIds) {
+  if (!managerIds.length) return new Map();
+  const rows = await Project.aggregate([
+    { $match: { $or: [{ manager: { $in: managerIds } }, { ownerAdmin: { $in: managerIds } }] } },
+    { $group: { _id: { $ifNull: ["$manager", "$ownerAdmin"] }, count: { $sum: 1 } } },
+  ]);
+  return new Map(rows.map((row) => [String(row._id), row.count]));
+}
+
+ownerRouter.get("/managers", requireOwner, async (req, res) => {
+  try {
+    const managers = await User.find({ role: "admin" })
+      .select("name email isActive disabledAt createdAt")
+      .sort({ name: 1 })
+      .lean();
+    const counts = await managerProjectCounts(managers.map((m) => m._id));
+
+    res.render("admin/managers/index", {
+      pageTitle: "Managers",
+      activeSection: "managers",
+      managers: managers.map((m) => ({ ...m, projectCount: counts.get(String(m._id)) || 0 })),
+    });
+  } catch (err) {
+    console.error("Managers list error:", err);
+    req.flash("error", "Something went wrong.");
+    return res.redirect("/admin");
+  }
+});
+
+ownerRouter.get("/managers/new", requireOwner, (req, res) => {
+  res.render("admin/managers/form", {
+    pageTitle: "Create Manager",
+    activeSection: "managers",
+    mode: "create",
+    manager: null,
+  });
+});
+
+ownerRouter.post("/managers", requireOwner, async (req, res) => {
+  try {
+    const name = normalizeQuery(req.body?.name);
+    const email = normalizeQuery(req.body?.email).toLowerCase();
+    const password = String(req.body?.password || "");
+
+    if (!name || !email || !password) {
+      req.flash("error", "Name, email, and password are required.");
+      return res.redirect("/admin/managers/new");
+    }
+    if (password.length < 6) {
+      req.flash("error", "Password must be at least 6 characters long.");
+      return res.redirect("/admin/managers/new");
+    }
+    if (await User.findOne({ email })) {
+      req.flash("error", "That email already exists.");
+      return res.redirect("/admin/managers/new");
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    const manager = await User.create({
+      name,
+      email,
+      passwordHash,
+      role: "admin",
+      isActive: true,
+    });
+
+    if (req.accepts(["html", "json"]) === "json") {
+      return res.status(201).json({ success: true, manager: { id: String(manager._id), name, email, isActive: true } });
+    }
+    req.flash("success", "Manager created.");
+    return res.redirect("/admin/managers");
+  } catch (err) {
+    console.error("Manager create error:", err);
+    if (req.accepts(["html", "json"]) === "json") {
+      return res.status(400).json({ error: "Could not create manager." });
+    }
+    req.flash("error", "Could not create manager.");
+    return res.redirect("/admin/managers/new");
+  }
+});
+
+ownerRouter.get("/managers/:id/edit", requireOwner, async (req, res) => {
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) {
+    req.flash("error", "Manager not found.");
+    return res.redirect("/admin/managers");
+  }
+  const manager = await User.findOne({ _id: id, role: "admin" }).lean();
+  if (!manager) {
+    req.flash("error", "Manager not found.");
+    return res.redirect("/admin/managers");
+  }
+  res.render("admin/managers/form", {
+    pageTitle: `Edit ${manager.name}`,
+    activeSection: "managers",
+    mode: "edit",
+    manager,
+  });
+});
+
+ownerRouter.post("/managers/:id/edit", requireOwner, async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ error: "Manager not found." });
+    }
+    const manager = await User.findOne({ _id: id, role: "admin" });
+    if (!manager) {
+      return res.status(404).json({ error: "Manager not found." });
+    }
+
+    const name = normalizeQuery(req.body?.name);
+    const email = normalizeQuery(req.body?.email).toLowerCase();
+    const password = String(req.body?.password || "");
+
+    if (!name || !email) {
+      req.flash("error", "Name and email are required.");
+      return res.redirect(`/admin/managers/${id}/edit`);
+    }
+    const conflict = await User.findOne({ email, _id: { $ne: manager._id } });
+    if (conflict) {
+      req.flash("error", "That email already exists.");
+      return res.redirect(`/admin/managers/${id}/edit`);
+    }
+    if (password && password.length < 6) {
+      req.flash("error", "Password must be at least 6 characters long.");
+      return res.redirect(`/admin/managers/${id}/edit`);
+    }
+
+    manager.name = name;
+    manager.email = email;
+    if (password) manager.passwordHash = await bcrypt.hash(password, 10);
+    await manager.save();
+
+    if (req.accepts(["html", "json"]) === "json") {
+      return res.json({ success: true });
+    }
+    req.flash("success", "Manager updated.");
+    return res.redirect("/admin/managers");
+  } catch (err) {
+    console.error("Manager update error:", err);
+    req.flash("error", "Could not update manager.");
+    return res.redirect(`/admin/managers/${req.params.id}/edit`);
+  }
+});
+
+// Soft deactivation is preferred: historical attribution is untouched and the
+// Manager can no longer log in or be selected for new assignments.
+ownerRouter.post("/managers/:id/deactivate", requireOwner, async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ error: "Manager not found." });
+    }
+    const manager = await User.findOneAndUpdate(
+      { _id: id, role: "admin" },
+      { $set: { isActive: false, disabledAt: new Date() } },
+      { new: true },
+    );
+    if (!manager) return res.status(404).json({ error: "Manager not found." });
+
+    if (req.accepts(["html", "json"]) === "json") {
+      return res.json({ success: true, isActive: false });
+    }
+    req.flash("success", "Manager deactivated. Existing projects keep their attribution.");
+    return res.redirect("/admin/managers");
+  } catch (err) {
+    console.error("Manager deactivate error:", err);
+    return res.status(500).json({ error: "Could not deactivate manager." });
+  }
+});
+
+ownerRouter.post("/managers/:id/activate", requireOwner, async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ error: "Manager not found." });
+    }
+    const manager = await User.findOneAndUpdate(
+      { _id: id, role: "admin" },
+      { $set: { isActive: true, disabledAt: null } },
+      { new: true },
+    );
+    if (!manager) return res.status(404).json({ error: "Manager not found." });
+
+    if (req.accepts(["html", "json"]) === "json") {
+      return res.json({ success: true, isActive: true });
+    }
+    req.flash("success", "Manager activated.");
+    return res.redirect("/admin/managers");
+  } catch (err) {
+    console.error("Manager activate error:", err);
+    return res.status(500).json({ error: "Could not activate manager." });
+  }
+});
+
+// Hard deletion is allowed only when the Manager is not referenced by any
+// project, commission, or audit record. Otherwise the record is kept so
+// historical financial attribution survives.
+ownerRouter.post("/managers/:id/delete", requireOwner, async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ error: "Manager not found." });
+    }
+    const manager = await User.findOne({ _id: id, role: "admin" });
+    if (!manager) return res.status(404).json({ error: "Manager not found." });
+
+    const references = await Project.countDocuments({
+      $or: [{ manager: manager._id }, { ownerAdmin: manager._id }, { createdBy: manager._id }, { "managerCommission.manager": manager._id }],
+    });
+    if (references > 0) {
+      if (req.accepts(["html", "json"]) === "json") {
+        return res.status(409).json({
+          error: "This Manager is referenced by existing projects and cannot be deleted. Deactivate instead.",
+        });
+      }
+      req.flash("error", "This Manager is referenced by existing projects and cannot be deleted. Deactivate instead.");
+      return res.redirect("/admin/managers");
+    }
+
+    await User.deleteOne({ _id: manager._id, role: "admin" });
+    if (req.accepts(["html", "json"]) === "json") {
+      return res.json({ success: true });
+    }
+    req.flash("success", "Manager deleted.");
+    return res.redirect("/admin/managers");
+  } catch (err) {
+    console.error("Manager delete error:", err);
+    return res.status(500).json({ error: "Could not delete manager." });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Project-specific Manager commission (Owner only, rate-agnostic)
+// ---------------------------------------------------------------------------
+
+ownerRouter.post("/projects/:id/commission", requireOwner, async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) return res.status(400).json({ error: "Project not found." });
+
+    const project = await Project.findById(id);
+    if (!project) return res.status(404).json({ error: "Project not found." });
+
+    const rateType = ["unconfirmed", "fixed", "percentage"].includes(req.body?.rateType)
+      ? req.body.rateType
+      : "unconfirmed";
+    const rateValueRaw = String(req.body?.rateValue ?? "").trim();
+    const rateValue = rateValueRaw === "" ? null : Number(rateValueRaw);
+    const amountRaw = String(req.body?.amount ?? "").trim();
+    const amount = amountRaw === "" ? null : Number(amountRaw);
+    const amountConfirmed = req.body?.amountConfirmed === "on" || req.body?.amountConfirmed === "true";
+    const note = normalizeQuery(req.body?.note);
+
+    if (rateValue !== null && (!Number.isFinite(rateValue) || rateValue < 0)) {
+      return res.status(400).json({ error: "Rate value must be a non-negative number." });
+    }
+    if (amount !== null && (!Number.isFinite(amount) || amount < 0)) {
+      return res.status(400).json({ error: "Commission amount must be a non-negative number." });
+    }
+    if (amount !== null && !amountConfirmed) {
+      return res.status(400).json({ error: "Confirm the explicit commission amount before saving it." });
+    }
+    if (project.managerCommission?.status === "paid" && amount !== null && Number(amount) !== Number(project.managerCommission.amount)) {
+      return res.status(409).json({ error: "Commission is already paid and its amount cannot be changed." });
+    }
+
+    const managerId = project.manager || project.ownerAdmin || null;
+    project.managerCommission = project.managerCommission || {};
+    project.managerCommission.manager = managerId;
+    project.managerCommission.rateType = rateType;
+    project.managerCommission.rateValue = rateValue;
+    project.managerCommission.amount = amountConfirmed ? amount : null;
+    project.managerCommission.amountConfirmed = amountConfirmed && amount !== null;
+    project.managerCommission.note = note;
+    project.managerCommission.history = project.managerCommission.history || [];
+    project.managerCommission.history.push({
+      action: amountConfirmed ? "recorded" : "configured",
+      amount: amountConfirmed ? amount : null,
+      rateType,
+      rateValue,
+      note,
+      recordedBy: req.user._id,
+      recordedAt: new Date(),
+    });
+
+    await project.save();
+
+    if (req.accepts(["html", "json"]) === "json") {
+      return res.json({ success: true, commission: getCommissionState(project) });
+    }
+    req.flash("success", "Commission configuration saved.");
+    return res.redirect(`/admin/projects/${id}`);
+  } catch (err) {
+    console.error("Commission update error:", err);
+    return res.status(500).json({ error: "Could not save commission configuration." });
+  }
+});
+
+ownerRouter.post("/projects/:id/commission/paid", requireOwner, async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) return res.status(400).json({ error: "Project not found." });
+
+    const project = await Project.findById(id);
+    if (!project) return res.status(404).json({ error: "Project not found." });
+    if (!project.managerCommission?.amountConfirmed || project.managerCommission?.amount === null) {
+      return res.status(400).json({ error: "Record a confirmed commission amount before marking it paid." });
+    }
+
+    const now = new Date();
+    const updated = await Project.findOneAndUpdate(
+      {
+        _id: project._id,
+        "managerCommission.amountConfirmed": true,
+        "managerCommission.status": { $ne: "paid" },
+      },
+      {
+        $set: {
+          "managerCommission.status": "paid",
+          "managerCommission.paidAt": now,
+          "managerCommission.paidBy": req.user._id,
+        },
+        $push: {
+          "managerCommission.history": {
+            action: "paid",
+            amount: project.managerCommission.amount,
+            rateType: project.managerCommission.rateType,
+            rateValue: project.managerCommission.rateValue,
+            note: normalizeQuery(req.body?.note),
+            recordedBy: req.user._id,
+            recordedAt: now,
+          },
+        },
+      },
+      { new: true, runValidators: true },
+    );
+
+    if (!updated) {
+      return res.status(409).json({ error: "Commission is already marked paid." });
+    }
+
+    if (req.accepts(["html", "json"]) === "json") {
+      return res.json({ success: true, commission: getCommissionState(updated) });
+    }
+    req.flash("success", "Commission marked paid.");
+    return res.redirect(`/admin/projects/${id}`);
+  } catch (err) {
+    console.error("Commission paid error:", err);
+    return res.status(500).json({ error: "Could not mark commission paid." });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Consolidated financial dashboard (Owner-only global visibility)
+// ---------------------------------------------------------------------------
+
+ownerRouter.get("/financial-dashboard", requireOwner, async (req, res) => {
+  try {
+    const projects = await Project.find()
+      .populate("assignedEditor", "name email")
+      .populate("manager", "name email")
+      .populate("ownerAdmin", "name email")
+      .populate("clientRef", "name")
+      .populate("payment.editor.paidBy", "name")
+      .populate("managerCommission.manager", "name email")
+      .lean();
+
+    const dashboard = buildFinancialDashboard(projects);
+
+    if (req.accepts(["html", "json"]) === "json" || req.query.format === "json") {
+      return res.json(dashboard);
+    }
+
+    res.render("admin/financial-dashboard", {
+      pageTitle: "Financial Dashboard",
+      activeSection: "financial-dashboard",
+      ...dashboard,
+      formatMoney,
+      formatStatus,
+    });
+  } catch (err) {
+    console.error("Financial dashboard error:", err);
+    if (req.accepts(["html", "json"]) === "json") {
+      return res.status(500).json({ error: "Could not load financial dashboard." });
+    }
     req.flash("error", "Something went wrong.");
     return res.redirect("/admin");
   }

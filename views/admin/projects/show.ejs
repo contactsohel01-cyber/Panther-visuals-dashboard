@@ -205,6 +205,10 @@
 <% var waPayAmount = project.editorAmount || project.payment?.editorAmount || project.payment?.amount || 0; %>
 <% var waMsg = encodeURIComponent("Hi " + editorName + "%0A%0APayment has been completed.%0A%0AProject: " + project.projectName + "%0AClient: " + clientName + "%0AAmount: ₹" + waPayAmount + "%0A%0AThank you."); %>
 <% var waUrl = "https://wa.me/?text=" + waMsg; %>
+<% var editorResponsibility = project.payment?.editor?.responsiblePayer === "manager" ? "manager" : "owner"; %>
+<% var responsibleManagerId = project.payment?.editor?.responsibleManager || project.manager || project.ownerAdmin; %>
+<% var responsibleManagerName = project.manager?.name || project.ownerAdmin?.name || "Manager"; %>
+<% var canPayEditor = project.payment?.editor?.status !== "paid" && (currentUser.role === "owner" || (currentUser.role === "admin" && editorResponsibility === "manager" && String(responsibleManagerId || "") === String(currentUser.id))); %>
 <div class="card admin-panel payment-section">
     <h2 class="h2 mt-0">Payment</h2>
   <div class="payment-details">
@@ -252,9 +256,25 @@
       <div class="payment-detail"><span>Status</span><strong><% if (project.payment?.editor?.status === "paid") { %><span class="tag tag--ok">Paid</span><% } else { %><span class="tag tag--pending">Pending</span><% } %></strong></div>
       <div class="payment-detail"><span>Paid On</span><strong><%= project.payment?.editor?.paidAt ? new Date(project.payment.editor.paidAt).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }) : "—" %></strong></div>
       <div class="payment-detail"><span>Paid By</span><strong><%= project.payment?.editor?.paidBy?.name || "—" %></strong></div>
+      <div class="payment-detail"><span>Responsible Payer</span><strong><%= editorResponsibility === "manager" ? ("Manager — " + responsibleManagerName) : "Owner" %></strong></div>
+      <div class="payment-detail"><span>Actual Payer</span><strong><%= project.payment?.editor?.actualPayer ? (project.payment.editor.actualPayer === "owner" ? "Owner" : "Manager") : "—" %></strong></div>
+      <div class="payment-detail"><span>Payment Note</span><strong><%= project.payment?.editor?.note || "—" %></strong></div>
     </div>
-    <% if (project.payment?.editor?.status !== "paid" && (currentUser.role === "owner" || currentUser.role === "admin")) { %>
+    <% if (project.payment?.editor?.history && project.payment.editor.history.length > 0) { %>
+      <div class="payment-details">
+        <% project.payment.editor.history.forEach(function (entry) { %>
+          <div class="payment-detail"><span><%= new Date(entry.recordedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) %></span><strong><%= formatMoney(entry.amount) %> — <%= entry.actualPayer === "owner" ? "Owner" : "Manager" %><%= entry.note ? (" — " + entry.note) : "" %></strong></div>
+        <% }) %>
+      </div>
+    <% } %>
+    <% if (canPayEditor) { %>
+      <div class="form-group" style="max-width:420px">
+        <label for="editorPaymentNote">Payment note <span class="muted">(optional; Owner overrides are recorded automatically)</span></label>
+        <input type="text" id="editorPaymentNote" maxlength="200" placeholder="e.g. UPI transfer reference" />
+      </div>
       <button class="btn btn--ok btn-payment-done" data-who="editor">Mark Paid to Editor</button>
+    <% } else if (project.payment?.editor?.status !== "paid") { %>
+      <p class="muted" style="margin:0"><strong>Waiting for <%= editorResponsibility === "manager" ? responsibleManagerName : "Owner" %></strong></p>
     <% } %>
   </div>
 
@@ -263,6 +283,81 @@
       <a class="btn btn--outline" href="<%= waUrl %>" target="_blank" rel="noopener">Open WhatsApp</a>
     <% } %>
   </div>
+</div>
+<% } %>
+
+<% if (currentUser.role === "owner") { %>
+<div class="card admin-panel">
+  <h2 class="h2 mt-0">Manager Commission</h2>
+  <p class="muted small">Project-specific commission. No amount is calculated until the Owner confirms the method and records an explicit amount.</p>
+  <div class="payment-details">
+    <div class="payment-detail"><span>Attributed Manager</span><strong><%= project.manager?.name || project.ownerAdmin?.name || "No Manager attributed" %></strong></div>
+    <div class="payment-detail"><span>Method</span><strong><%= commission.rateType === "unconfirmed" ? "Unconfirmed" : (commission.rateType === "fixed" ? "Fixed amount" : "Percentage") %><%= commission.rateValue !== null && commission.rateValue !== undefined ? (commission.rateType === "percentage" ? (" — " + commission.rateValue + "%") : (" — " + formatMoney(commission.rateValue))) : "" %></strong></div>
+    <div class="payment-detail"><span>Computed amount</span><strong><%= commission.confirmed ? formatMoney(commission.amount) : "Not calculated" %></strong></div>
+    <div class="payment-detail"><span>Status</span><strong><%= commission.confirmed ? (commission.paid ? "Paid" : "Pending") : "Unconfirmed" %></strong></div>
+    <div class="payment-detail"><span>Paid On</span><strong><%= commission.paidAt ? new Date(commission.paidAt).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }) : "—" %></strong></div>
+  </div>
+
+  <% if (project.manager || project.ownerAdmin) { %>
+    <form method="post" action="/admin/projects/<%= project._id %>/commission" class="admin-form full-width">
+      <div class="form-group">
+        <label for="commissionRateType">Calculation method</label>
+        <select id="commissionRateType" name="rateType">
+          <option value="unconfirmed" <%= commission.rateType === "unconfirmed" ? "selected" : "" %>>Unconfirmed (do not calculate)</option>
+          <option value="fixed" <%= commission.rateType === "fixed" ? "selected" : "" %>>Fixed amount</option>
+          <option value="percentage" <%= commission.rateType === "percentage" ? "selected" : "" %>>Percentage</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="commissionRateValue">Rate value <span class="muted">(amount or %)</span></label>
+        <input id="commissionRateValue" name="rateValue" type="number" min="0" step="0.01" value="<%= commission.rateValue !== null && commission.rateValue !== undefined ? commission.rateValue : "" %>" <%= commission.paid ? "readonly" : "" %>>
+      </div>
+      <div class="form-group">
+        <label for="commissionAmount">Explicit commission amount (₹)</label>
+        <input id="commissionAmount" name="amount" type="number" min="0" step="0.01" value="<%= commission.amount !== null && commission.amount !== undefined ? commission.amount : "" %>" <%= commission.paid ? "readonly" : "" %>>
+        <p class="form-help">Only an amount explicitly recorded and confirmed here is ever shown in financial totals.</p>
+      </div>
+      <div class="form-group">
+        <label style="display:flex;align-items:center;gap:8px;font-weight:400">
+          <input type="checkbox" name="amountConfirmed" value="on" style="width:auto" <%= commission.confirmed ? "checked" : "" %> <%= commission.paid ? "disabled" : "" %>> Confirm this explicit amount
+        </label>
+      </div>
+      <div class="form-group">
+        <label for="commissionNote">Note</label>
+        <input id="commissionNote" name="note" type="text" maxlength="200" value="<%= commission.note %>">
+      </div>
+      <% if (!commission.paid) { %>
+        <button class="btn" type="submit">Save commission</button>
+      <% } %>
+    </form>
+    <% if (commission.confirmed && !commission.paid) { %>
+      <form method="post" action="/admin/projects/<%= project._id %>/commission/paid" style="display:inline;margin-top:12px">
+        <button class="btn btn--ok" type="submit">Mark commission paid</button>
+      </form>
+    <% } %>
+  <% } else { %>
+    <p class="muted">Assign this project to a JR Admin (Manager) to attribute a commission.</p>
+  <% } %>
+
+  <% if (project.managerCommission?.history?.length) { %>
+    <h3 class="h3">Commission history</h3>
+    <div style="overflow-x:auto">
+      <table class="table">
+        <thead><tr><th>When</th><th>Action</th><th>Amount</th><th>Method</th><th>Note</th></tr></thead>
+        <tbody>
+          <% project.managerCommission.history.forEach(function (entry) { %>
+            <tr>
+              <td><%= new Date(entry.recordedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) %></td>
+              <td><%= entry.action %></td>
+              <td><%= entry.amount === null || entry.amount === undefined ? "—" : formatMoney(entry.amount) %></td>
+              <td><%= entry.rateType %><%= entry.rateValue !== null && entry.rateValue !== undefined ? (" (" + entry.rateValue + ")") : "" %></td>
+              <td><%= entry.note || "—" %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
 </div>
 <% } %>
 
@@ -511,9 +606,11 @@
         paymentBtn.disabled = true;
         paymentBtn.textContent = "Processing...";
 
+        var noteInput = document.getElementById("editorPaymentNote");
         fetch("/admin/projects/<%= project._id %>/payment-done/" + who, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ note: noteInput ? noteInput.value : "" }),
         })
           .then(function (r) { return r.json(); })
           .then(function (data) {

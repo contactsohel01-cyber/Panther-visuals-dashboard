@@ -1,0 +1,53 @@
+MongoDB connected to mongodb://127.0.0.1:35047/panther_perf
+Server running on http://localhost:3999
+(node:158080) [DEP0044] DeprecationWarning: The `util.isArray` API is deprecated. Please use `Array.isArray()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+### phase6-120  (120 projects / 12 editors / 300 notifications)
+| path | status | bytes | wire(gzip) | median ms | queries | query ms | ejs ms |
+|---|---|---|---|---|---|---|---|
+| / | 200 | 5415 | 1884 | 1.3 | 0 | 0 | 0.4 |
+| /login | 200 | 5185 | 1694 | 1 | 0 | 0 | 0.3 |
+| /signup | 200 | 5369 | 1753 | 0.9 | 0 | 0 | 0.3 |
+| /admin | 200 | 32722 | 4161 | 9.2 | 7 | 17.2 | 1.9 |
+| /admin/workspace | 200 | 149221 | 7242 | 16.2 | 6 | 9.2 | 3.3 |
+| /admin/projects | 200 | 31091 | 3868 | 10.5 | 7 | 12 | 1.7 |
+| /admin/projects/6b1612028ca7441b7e8c9021 | 200 | 25492 | 5435 | 11 | 6 | 8.8 | 3.8 |
+| /admin/projects/new | 200 | 32711 | 7251 | 5.8 | 4 | 2.9 | 1.8 |
+| /admin/analytics | 200 | 8605 | 2463 | 4.4 | 5 | 6.3 | 1 |
+| /admin/profits | 200 | 29426 | 4333 | 12.1 | 9 | 20.2 | 1.2 |
+| /admin/editor-payments | 200 | 30004 | 4753 | 8.2 | 4 | 4.8 | 2 |
+| /admin/editors | 200 | 21695 | 2980 | 3.6 | 3 | 2 | 0.7 |
+| /admin/payment-status | 200 | 10295 | 2797 | 6.4 | 4 | 6.2 | 0.8 |
+| /admin/users | 200 | 11983 | 2574 | 4.4 | 2 | 1.7 | 0.9 |
+| /admin/clients | 200 | 27370 | 3156 | 5.8 | 3 | 2.9 | 1.4 |
+| /editor/projects | 200 | 11127 | 3130 | 5.7 | 5 | 4.3 | 0.8 |
+| /editor/projects/6b1612028ca7441b7e8c9091 | 200 | 19601 | 4394 | 4.5 | 4 | 3.5 | 1.5 |
+| /editor/earnings | 200 | 8191 | 2439 | 3 | 3 | 2.5 | 0.5 |
+| /editor/assets | 200 | 7048 | 2335 | 3.6 | 3 | 3.9 | 0.5 |
+| /editor/profile | 200 | 9957 | 3080 | 2.3 | 2 | 1 | 0.5 |
+| /api/notifications | 200 | 26529 | 984 | 4.9 | 3 | 6.4 | 0 |
+| /api/notifications/unread-count | 200 | 13 | 13 | 1.7 | 2 | 1.2 | 0 |
+| /api/projects/counts | 200 | 110 | 110 | 1.4 | 2 | 0.9 | 0 |
+| /styles.css | 200 | 46423 | 9481 | 0.7 | 0 | 0 | 0 |
+| /images/logo.jpeg | 200 | 14084 | 14084 | 0.4 | 0 | 0 | 0 |
+| /js/notification-manager.js | 200 | 9138 | 2416 | 0.4 | 0 | 0 | 0 |
+| /socket.io/socket.io.js | 200 | 155836 | 37660 | 1 | 0 | 0 | 0 |
+
+query plans:
+  dashboard top-10 sort {priority:-1,createdAt:-1} limit 10: SORT -> COLLSCAN docs=120 keys=0 ret=10 0ms
+  admin project list sort {priority:-1,createdAt:-1} (no limit): SORT -> COLLSCAN docs=120 keys=0 ret=120 0ms
+  created-today filter {createdAt:{$gte:startOfDay}}: COLLSCAN docs=120 keys=0 ret=2 0ms
+  upcoming {dueDate:{$gte:now},status:{$nin:[completed]}} sort dueDate: SORT -> FETCH -> IXSCAN docs=96 keys=97 ret=5 0ms
+  overdue {dueDate:{$lt:now},status:{$nin:[completed]}}: FETCH -> IXSCAN docs=96 keys=97 ret=27 0ms
+  count completed {status:'completed'}: FETCH -> IXSCAN docs=24 keys=24 ret=24 0ms
+  count completed+editor unpaid: FETCH -> IXSCAN docs=24 keys=24 ret=12 0ms
+  project detail notifications {project:id}: COLLSCAN docs=300 keys=0 ret=3 0ms
+  editors {role:'editor'}: COLLSCAN docs=14 keys=0 ret=12 0ms
+  available editors {role,availability,isActive}: COLLSCAN docs=14 keys=0 ret=8 0ms
+  editor own projects {assignedEditor:id}: FETCH -> IXSCAN docs=8 keys=8 ret=8 0ms
+  admin list by status {status} sort createdAt: SORT -> FETCH -> IXSCAN docs=24 keys=24 ret=24 0ms
+
+full Project.find().lean(): 6.4ms (120 docs)
+
+results -> performance-orchestrator/results/phase6-120.json
