@@ -1,6 +1,16 @@
 <section class="admin-shell">
-  <aside class="admin-sidebar" role="complementary" aria-label="Admin navigation">
-    <a href="/admin/workspace" class="admin-brand"><img src="/images/logo.jpeg" alt="Panther Corporation" class="admin-brand__logo" /><span class="admin-brand__text">Panther Visuals</span></a>
+  <aside class="admin-sidebar" id="admin-sidebar" role="complementary" aria-label="Admin navigation">
+    <% if (currentUser && currentUser.role === "owner") { %>
+      <a href="/admin/workspace" class="owner-sidebar-brand">
+        <span class="owner-sidebar-brand__name">Panther Visuals</span>
+        <span class="owner-sidebar-brand__tag">Owner console</span>
+      </a>
+    <% } else { %>
+      <a href="/admin/workspace" class="admin-brand"><img src="/images/logo.jpeg" alt="Panther Corporation" class="admin-brand__logo" /><span class="admin-brand__text">Panther Visuals</span></a>
+    <% } %>
     <%- include("./sidebar", { activeSection }) %>
   </aside>
+  <% if (currentUser && currentUser.role === "owner") { %>
+    <div class="owner-sidebar-backdrop" data-sidebar-backdrop></div>
+  <% } %>
   <main class="admin-main" role="main">

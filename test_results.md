@@ -208,3 +208,123 @@ One self-caught regression fixed in-session: the appended `.admin-shell` grid ru
 overrode the `max-width:1176px` single-column stacking (same specificity, later in file) —
 repaired inside the theme's own breakpoint block; 390px verified at 0px overflow after fix.
 Harness deleted after run. No test files changed. Not committed (per task).
+
+## Owner dashboard UI redesign — 2026-12-13
+
+Scope: Owner-only shell via `body.layout-owner` (set in `views/partials/header.ejs` only when
+`currentUser.role === "owner"`). Manager (`role: "admin"`) and Editor output is unchanged.
+
+| Command | Result |
+| --- | --- |
+| `node --test tests/unit/*.test.mjs` | PASS — exit 0, 64/64 |
+| `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 44/44 |
+| `node tests/run-e2e.mjs tests/filters.spec.mjs` | PASS — exit 0, 8/8 |
+| `node tests/run-e2e.mjs tests/qa-owner.spec.mjs` (TEMPORARY) | PASS — exit 0, 4/4 |
+
+Temporary harness `tests/qa-owner.spec.mjs` (TEMPORARY, deleted after this record):
+1. "owner workspace renders new shell" — logs in as `owner@test.com`, confirms
+   `body.layout-owner`, measures horizontal overflow and topbar/content overlap at
+   1440/1180/1100/1024/820/768/390 px (all overflow = 0, topbar bottom = main top at every
+   width), opens the mobile drawer at 390 px (drawer box x=0, width=272) — PASS.
+2. "owner sidebar links load and console stays clean" — visits all 10 owner sidebar routes
+   (`/admin/workspace`, `/admin`, `/admin/editors`, `/admin/clients`, `/admin/projects`,
+   `/admin/tutorials`, `/admin/managers`, `/admin/financial-dashboard`,
+   `/admin/payment-status`, `/admin/analytics`), each HTTP 200; 0 console/page errors — PASS.
+3. "manager workspace unchanged" — `admin@test.com` body has no `layout-owner` class; old
+   sticky sidebar and rounded card layout still render — PASS.
+4. "editor page unchanged" — `editor@test.com` `/editor/projects` renders the original
+   brand topbar and editor nav — PASS.
+
+Screenshots (kept for review, untracked): `tests/qa-screenshots/owner-1440.png`,
+`owner-1180.png`, `owner-1100.png`, `owner-1100-menu.png`, `owner-1024.png`, `owner-820.png`,
+`owner-768.png`, `owner-390.png`, `owner-390-drawer.png`, `manager-1440.png`,
+`editor-1440.png`.
+
+Self-caught defects fixed during the visual pass: the topbar had a fixed 64 px height while
+the base styles stack it into two rows below 1177 px (second button overlapped the page
+heading) — fixed with a one-row topbar plus overlay dropdown for owner; the logo was forced
+to 30x30 and lost its aspect ratio — now `height:30px; width:auto`.
+
+No backend logic, queries, form `name`/`id` attributes, routes, permissions or secrets were
+changed. Not committed and not pushed (per task instruction).
+
+## Owner /admin layout repair + Playwright visual pass — 2026-12-14
+
+Scope: Owner-only (`body.layout-owner`). Manager (`role: "admin"`) and Editor output unchanged.
+
+Root cause (evidence-based):
+- The reported overlap could NOT be reproduced in this working tree. 42 measurements across
+  7 owner pages x 6 widths (1600/1280/1177/1176/1100/1024) all returned sidebar right edge
+  256 and first content block x >= 284 (no overlap); the 5 QA viewports also returned
+  `docScrollWidth == innerWidth` and 0 console errors.
+- What WAS wrong and is reproduced in screenshots: the dashboard metric grid used
+  `repeat(auto-fill, minmax(140px,1fr))`, so 8 cards rendered 7 across at ~150 px plus one
+  orphan card, and the second group of 4 sat in a 5-column rhythm. The page read as
+  "content incorrectly positioned".
+- Structural fragility (the real failure mode): the sidebar was fixed to `top:0` at full
+  viewport height (covering the navbar row), while the navbar and the content column were
+  each shifted by a hard-coded 256 px margin, and a third `:has()` width rule also applied.
+  Three independent offsets with a magic number repeated 4x - any page or state that misses
+  one rule overlaps. Replaced with one layout source of truth.
+
+| Command | Result |
+| --- | --- |
+| `node --test tests/unit/*.test.mjs` | PASS — exit 0, 64/64 |
+| `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 44/44 |
+| `node tests/run-e2e.mjs tests/workflow.spec.mjs tests/filters.spec.mjs` | PASS — exit 0, 65/65 |
+| `node tests/run-e2e.mjs tests/qa-owner-layout.spec.mjs` (TEMPORARY) | PASS — exit 0, 13/13 |
+| `node tests/run-e2e.mjs tests/qa-owner-overlap.spec.mjs` (TEMPORARY) | PASS — exit 0, 7/7 |
+
+Temporary spec `tests/qa-owner-layout.spec.mjs` (TEMPORARY, deleted after this record):
+1. "owner /admin layout at 1920/1440/1024/768/390" — topbar x=0 w=viewport at every width;
+   sidebar right=256, heading x=284 at >=1024; 0 px horizontal overflow; no sidebar/heading/
+   topbar overlap; 0 console errors; 0 failed requests — PASS x5.
+2. "owner drawer opens and closes at 390" — closed x=-272, open x=0 w=272, backdrop closes it
+   — PASS.
+3. "owner shared-layout pages still render their content" — workspace, projects, editors,
+   financials, payments, analytics, managers: heading visible at x=284, no overflow — PASS.
+4. "owner actions and navigation keep working" — sidebar link to /admin/editors (is-active),
+   New Project href `/admin/projects/new`, bell opens the dropdown, logout clears the session
+   and /admin returns to /login — PASS.
+5. "editor cannot reach owner management pages" — /admin/managers redirects to
+   /editor/projects — PASS.
+6. "editor landing page is untouched" — no `layout-owner` class — PASS.
+7. "overdue banner styles render inside the content column" — banner width 1128 at x=284
+   (markup inserted client-side only; seed data has no overdue project) — PASS.
+8. "nav dropdown and sticky offsets at 1024" — dropdown inside viewport (x=724 w=280); after
+   scroll topbar top=0, sidebar top=64, heading x=284 > sidebar right 256 — PASS.
+9. "manager /admin keeps the old layout" — no `layout-owner`, `shellDisplay=grid`, old sticky
+   sidebar — PASS.
+
+Temporary spec `tests/qa-owner-overlap.spec.mjs` (TEMPORARY, deleted after this record):
+"overlap scan <page>" x7 — per page, at 1600/1280/1177/1176/1100/1024: no overlap, 0 overflow.
+
+Screenshots (kept for review, untracked): `tests/qa-screenshots/fix-1920.png`, `fix-1440.png`,
+`fix-1024.png`, `fix-768.png`, `fix-390.png` (+ `-viewport` variants), `fix-390-drawer.png`,
+`fix-1024-nav.png`, `fix-1024-scrolled.png`, `fix-1440-banner.png`, `fix-page-{workspace,
+projects,editors,financials,payments,analytics,managers}.png`, `fix-manager-1440.png`,
+`fix-editor-1440.png`.
+
+Self-caught regression fixed in-session: the new metric card grid applied to every
+`.admin-metric`, which shifted and clipped the Financial Dashboard values (that page reuses the
+class); scoped to `.admin-metrics--projects` / `.admin-metrics--editors`. Re-ran the spec: PASS.
+
+Not committed, not pushed, no `.env` or credential changes.
+
+## Owner Dashboard reconstruction (`/admin`) — 2026-12-14
+
+Reference-driven rebuild of the Owner Dashboard (scoped `layout-owner` CSS + owner
+sidebar link visibility). No routes, queries, schemas, auth, financial math, or
+permissions touched.
+
+| Command | Result |
+| --- | --- |
+| `node --test tests/unit/*.test.mjs` | PASS — exit 0, 64/64 |
+| `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 44/44 |
+| `node tests/run-e2e.mjs tests/e2e/panther-phases.spec.mjs tests/workflow.spec.mjs tests/filters.spec.mjs tests/owner-dashboard.spec.mjs` | PASS — 82/82 (12 new owner-dashboard visual tests) |
+| Live Chromium probe: /admin at 1920/1440/1280/1024/768/390 | PASS — HTTP 200, 0px overflow, 0 console errors, 0 failed requests at every size |
+
+Two stale assertions updated (no app-code change): owner-sidebar no longer lists a
+Workspace link for owners (approved reference behavior); financial-dashboard spec
+now expects the committed "Editor Payments" h2 copy. Temp boot harness deleted.
+Screenshots: `tests/qa-screenshots/owner-dashboard/`. Not committed (per task).

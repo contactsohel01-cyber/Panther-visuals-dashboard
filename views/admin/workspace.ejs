@@ -13,6 +13,23 @@
   </div>
 </section>
 
+<% if (currentUser.role === "owner") { %>
+<section class="owner-stats" aria-label="Project status summary">
+  <article class="owner-stat">
+    <span class="owner-stat__label">Pending &amp; Assigned</span>
+    <span class="owner-stat__value"><%= tabTotals.my %></span>
+  </article>
+  <article class="owner-stat">
+    <span class="owner-stat__label">Ongoing &amp; Review</span>
+    <span class="owner-stat__value"><%= tabTotals.ongoing %></span>
+  </article>
+  <article class="owner-stat">
+    <span class="owner-stat__label">Completed</span>
+    <span class="owner-stat__value"><%= tabTotals.completed %></span>
+  </article>
+</section>
+<% } %>
+
 <div class="editor-tabs" role="tablist" aria-label="Project tabs">
   <% var tabLabels = { my: "My Projects", ongoing: "Ongoing", completed: "Completed" }; %>
   <% ["my", "ongoing", "completed"].forEach(function(tabKey) { %>

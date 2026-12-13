@@ -2421,3 +2421,775 @@ body[data-role="owner"] .nav-main__greet { font-weight: 600; color: var(--text);
   max-width: 1600px;
   width: calc(100% - 32px);
 }
+
+/* ════════════════════════════════════════════════════════════════════
+   Owner dashboard theme — scoped to body.layout-owner
+   Only the Owner layout renders this body class (views/partials/header.ejs).
+   Manager (role "admin") and Editor pages are untouched.
+   ════════════════════════════════════════════════════════════════════ */
+
+body.layout-owner {
+  --owner-sidebar-w: clamp(160px, 15vw, 248px);
+  --owner-topbar-h: 64px;
+  --owner-bg: #EDF2F7;
+  --owner-border: #E2E8F0;
+  --owner-ink: #111827;
+  --owner-muted: #64748B;
+  background: var(--owner-bg);
+}
+
+/* ── Shell ──
+   One layout source of truth: the navbar spans the viewport, the sidebar is
+   fixed below it, and the content column is offset once (margin-left).
+   Nothing else inside the page re-applies the sidebar width. */
+
+body.layout-owner .page-content > .topbar {
+  margin-left: 0;
+  position: sticky;
+  top: 0;
+  z-index: 110;
+}
+
+body.layout-owner .page-content > main.container {
+  margin-left: var(--owner-sidebar-w);
+  margin-right: 0;
+  width: auto;
+  max-width: none;
+  padding: 24px 28px 40px;
+}
+
+body.layout-owner .footer {
+  margin-left: var(--owner-sidebar-w);
+  border-top: 1px solid var(--owner-border);
+  margin-top: 0;
+}
+
+body.layout-owner .footer > .container {
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0 28px;
+}
+
+body.layout-owner .admin-shell {
+  display: block;
+  gap: 0;
+  margin: 0;
+}
+
+body.layout-owner .admin-sidebar {
+  position: fixed;
+  top: var(--owner-topbar-h);
+  left: 0;
+  width: var(--owner-sidebar-w);
+  height: calc(100vh - var(--owner-topbar-h));
+  height: calc(100dvh - var(--owner-topbar-h));
+  min-height: 0;
+  margin: 0;
+  padding: 22px 12px 24px;
+  border: 0;
+  border-radius: 0;
+  background: #111827;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  z-index: 90;
+}
+
+/* Branding lives in the navbar only (no duplicate lockup in the sidebar). */
+body.layout-owner .owner-sidebar-brand { display: none; }
+
+.owner-sidebar-brand__name {
+  display: block;
+  color: #FFFFFF;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.owner-sidebar-brand__tag {
+  display: block;
+  margin-top: 2px;
+  color: #94A3B8;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+body.layout-owner .admin-sidebar__nav { gap: 4px; }
+
+body.layout-owner .admin-sidebar__group-label {
+  margin: 18px 10px 8px;
+  padding-top: 0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #64748B;
+}
+
+body.layout-owner .admin-sidebar__group-label:not(:first-child) {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+body.layout-owner .admin-sidebar__nav .admin-sidebar__group-label:first-child { margin-top: 0; }
+
+body.layout-owner .admin-sidebar__link {
+  min-height: 40px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #CBD5E1;
+}
+
+body.layout-owner .admin-sidebar__link > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.layout-owner .admin-sidebar__link.is-active {
+  background: var(--primary);
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+body.layout-owner .admin-sidebar__link.is-active .admin-sidebar__icon { opacity: 1; }
+
+/* ── Top navbar: brand far left, controls right ── */
+
+body.layout-owner .page-content > .topbar {
+  background: #FFFFFF;
+  border-bottom: 1px solid var(--owner-border);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+body.layout-owner .page-content > .topbar .topbar__inner {
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0 28px;
+  height: 64px;
+  gap: 20px;
+}
+
+body.layout-owner .topbar__brand-row { gap: 10px; }
+
+body.layout-owner .brand {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--owner-ink);
+  letter-spacing: -0.02em;
+}
+
+body.layout-owner .brand-logo {
+  height: 30px;
+  width: auto;
+  max-width: 40px;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+body.layout-owner .nav-main .nav__link {
+  color: #475569;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 8px;
+}
+
+body.layout-owner .nav-main .nav__link:hover { background: #F1F5F9; color: var(--owner-ink); }
+
+body.layout-owner .nav-main .nav__link.is-active { background: var(--primary-soft); color: var(--primary); }
+
+body.layout-owner .nav-main__greet {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--owner-ink);
+}
+
+body.layout-owner .owner-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+body.layout-owner .btn.btn--ghost { border-color: var(--owner-border); color: #334155; }
+
+body.layout-owner .owner-sidebar-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--owner-border);
+  border-radius: 8px;
+  background: #FFFFFF;
+  color: #334155;
+  cursor: pointer;
+}
+
+body.layout-owner .owner-sidebar-backdrop { display: none; }
+
+/* ── Dashboard page ──
+   Two metric groups (5 + 4 columns), the overdue banner and the two-panel
+   row. Icons are pseudo-elements so the shared EJS markup and the Manager
+   dashboard stay untouched. */
+
+body.layout-owner .admin-page-head {
+  margin: 0 0 20px;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+body.layout-owner .admin-page-head .eyebrow {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+body.layout-owner .admin-page-head h1 {
+  margin: 0 0 4px;
+  font-size: clamp(24px, 2.4vw, 30px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--owner-ink);
+}
+
+body.layout-owner .admin-page-head .muted { margin: 0; font-size: 14px; color: var(--owner-muted); }
+
+body.layout-owner .admin-page-head .btn {
+  padding: 9px 18px;
+  border-radius: 8px;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.24);
+}
+
+body.layout-owner .admin-metrics { gap: 16px; margin-bottom: 16px; }
+
+body.layout-owner .admin-metrics--projects { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+body.layout-owner .admin-metrics--editors { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+/* Scoped to the two dashboard groups: other owner pages also use
+   .admin-metric (Financial Dashboard) and must keep their base card layout. */
+body.layout-owner .admin-metrics--projects .admin-metric,
+body.layout-owner .admin-metrics--editors .admin-metric {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: center;
+  align-content: center;
+  min-height: 78px;
+  padding: 14px 16px;
+  border: 1px solid var(--owner-border);
+  border-radius: 10px;
+  background: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+body.layout-owner .admin-metrics--projects .admin-metric::before,
+body.layout-owner .admin-metrics--editors .admin-metric::before {
+  content: "";
+  grid-row: 1 / span 2;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 20px 20px;
+}
+
+body.layout-owner .admin-metrics--projects .admin-metric .muted,
+body.layout-owner .admin-metrics--editors .admin-metric .muted {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--owner-muted);
+}
+
+body.layout-owner .admin-metrics--projects .admin-metric h2,
+body.layout-owner .admin-metrics--editors .admin-metric h2 {
+  margin: 2px 0 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+/* Metric icons */
+
+body.layout-owner .admin-metrics--projects .admin-metric:nth-child(1)::before {
+  background-color: #EFF6FF;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232563EB' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E");
+}
+
+body.layout-owner .admin-metrics--projects .admin-metric:nth-child(2)::before {
+  background-color: #F5F3FF;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237C3AED' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M19 8v6M22 11h-6'/%3E%3C/svg%3E");
+}
+
+body.layout-owner .admin-metrics--projects .admin-metric:nth-child(3)::before {
+  background-color: #FFFBEB;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23F59E0B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12 2 9 4.9-9 4.9-9-4.9z'/%3E%3Cpath d='m3 11.9 9 4.9 9-4.9'/%3E%3Cpath d='m3 16.9 9 4.9 9-4.9'/%3E%3C/svg%3E");
+}
+
+body.layout-owner .admin-metrics--projects .admin-metric:nth-child(4)::before {
+  background-color: #EFF6FF;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232563EB' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m10 8 6 4-6 4z'/%3E%3C/svg%3E");
+}
+
+body.layout-owner .admin-metrics--projects .admin-metric:nth-child(5)::before {
+  background-color: #F5F3FF;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237C3AED' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
+}
+
+body.layout-owner .admin-metrics--projects .admin-metric:nth-child(6)::before {
+  background-color: #F0FDF4;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2322C55E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 11.1V12a10 10 0 1 1-5.9-9.1'/%3E%3Cpath d='m9 11 3 3L22 4'/%3E%3C/svg%3E");
+}
+
+body.layout-owner .admin-metrics--projects .admin-metric:nth-child(7)::before {
+  background-color: #EFF6FF;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232563EB' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='5' width='20' height='14' rx='2'/%3E%3Cpath d='M2 10h20'/%3E%3C/svg%3E");
+}
+
+body.layout-owner .admin-metrics--projects .admin-metric:nth-child(8)::before {
+  background-color: #F0FDF4;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2322C55E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}
+
+body.layout-owner .admin-metrics--editors .admin-metric:nth-child(1)::before {
+  background-color: #EFF6FF;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232563EB' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3C/svg%3E");
+}
+
+body.layout-owner .admin-metrics--editors .admin-metric:nth-child(2)::before {
+  background-color: #FFFBEB;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23F59E0B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 6v6l4 2'/%3E%3C/svg%3E");
+}
+
+body.layout-owner .admin-metrics--editors .admin-metric:nth-child(3)::before {
+  background-color: #FEF2F2;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23EF4444' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z'/%3E%3Cpath d='M4 22v-7'/%3E%3C/svg%3E");
+}
+
+body.layout-owner .admin-metrics--editors .admin-metric:nth-child(4)::before {
+  background-color: #FEF2F2;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23EF4444' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'/%3E%3Cpath d='M12 9v4M12 17h.01'/%3E%3C/svg%3E");
+}
+
+/* Overdue banner */
+
+body.layout-owner .overdue-warning {
+  margin: 4px 0 20px;
+  padding: 12px 18px;
+  gap: 10px;
+  border: 1px solid #FECACA;
+  border-radius: 10px;
+  background: #FEF2F2;
+  color: #B91C1C;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+body.layout-owner .overdue-warning::before {
+  content: "";
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23DC2626' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'/%3E%3Cpath d='M12 9v4M12 17h.01'/%3E%3C/svg%3E") no-repeat center / 18px 18px;
+}
+
+/* Panels */
+
+body.layout-owner .admin-grid--two {
+  grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+body.layout-owner .admin-grid--two > .card,
+body.layout-owner .admin-main > .card {
+  padding: 20px;
+  border: 1px solid var(--owner-border);
+  border-radius: 12px;
+  background: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+body.layout-owner .admin-panel > .h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 16px;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--owner-ink);
+}
+
+body.layout-owner .admin-panel--workload > .h2::before,
+body.layout-owner .admin-panel--deadlines > .h2::before {
+  content: "";
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 18px 18px;
+}
+
+body.layout-owner .admin-panel--workload > .h2::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111827' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M23 21v-2a4 4 0 0 0-3-3.87'/%3E%3Cpath d='M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E");
+}
+
+body.layout-owner .admin-panel--deadlines > .h2::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111827' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E");
+}
+
+/* Deadlines empty state */
+
+body.layout-owner .admin-panel--deadlines > p.muted {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  margin: 0;
+  padding: 56px 0;
+  color: #94A3B8;
+  font-size: 14px;
+}
+
+body.layout-owner .admin-panel--deadlines > p.muted::before {
+  content: "";
+  width: 56px;
+  height: 56px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23CBD5E1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E") no-repeat center / 56px 56px;
+}
+
+/* Editor workload cards */
+
+body.layout-owner .workload-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+body.layout-owner .workload-card {
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--owner-border);
+  border-radius: 10px;
+  background: #FFFFFF;
+}
+
+body.layout-owner .workload-card__name { font-size: 14px; font-weight: 700; }
+
+body.layout-owner .workload-card__meta { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+
+body.layout-owner .workload-card .tag { font-size: 10px; padding: 2px 6px; border-radius: 4px; }
+
+body.layout-owner .workload-bar { margin: 6px 0 0; background: #E2E8F0; }
+
+/* ── Workspace page ── */
+
+body.layout-owner .pv-workspace { gap: 20px; }
+
+body.layout-owner .pv-workspace__header { margin: 0; align-items: center; }
+
+body.layout-owner .pv-workspace .eyebrow {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+body.layout-owner .pv-workspace__header h1 {
+  font-size: clamp(24px, 2.4vw, 30px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--owner-ink);
+}
+
+body.layout-owner .pv-workspace__header .muted { font-size: 14px; color: var(--owner-muted); }
+
+body.layout-owner .pv-workspace__header .btn {
+  min-height: 40px;
+  padding: 8px 18px;
+  border-radius: 8px;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.24);
+}
+
+/* Status summary strip (counts from tabTotals) */
+body.layout-owner .owner-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+}
+
+body.layout-owner .owner-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px;
+  border: 1px solid var(--owner-border);
+  border-radius: 12px;
+  background: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.owner-stat__label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--owner-muted);
+}
+
+.owner-stat__value {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--owner-ink);
+}
+
+/* Tabs */
+body.layout-owner .pv-workspace .editor-tabs { border-bottom: 1px solid var(--owner-border); gap: 4px; }
+
+body.layout-owner .pv-workspace .editor-tab {
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--owner-muted);
+}
+
+body.layout-owner .pv-workspace .editor-tab.is-active { color: var(--primary); }
+
+/* Cards */
+body.layout-owner .pv-workspace .card {
+  border: 1px solid var(--owner-border);
+  border-radius: 12px;
+  background: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+body.layout-owner .pv-workspace .pv-filters-card { padding: 16px 18px; }
+
+body.layout-owner .pv-workspace .pv-type-card { padding: 12px 16px; }
+
+body.layout-owner .pv-workspace .project-card { padding: 20px; }
+
+body.layout-owner .pv-workspace .project-card__name a { color: var(--owner-ink); font-weight: 700; }
+
+body.layout-owner .pv-workspace .project-card__name a:hover { color: var(--primary); }
+
+body.layout-owner .pv-workspace .pv-detail__label { color: var(--owner-muted); }
+
+body.layout-owner .pv-workspace .quick-action-btn {
+  min-height: 34px;
+  padding: 6px 14px;
+  border: 1px solid var(--owner-border);
+  border-radius: 8px;
+  background: #FFFFFF;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+body.layout-owner .pv-workspace .quick-action-btn:hover {
+  border-color: #CBD5E1;
+  background: #F8FAFC;
+  color: var(--owner-ink);
+}
+
+body.layout-owner .pv-workspace .quick-action-btn.btn-delete:hover {
+  border-color: #FCA5A5;
+  background: #FEF2F2;
+  color: var(--danger);
+}
+
+/* ── Responsive ── */
+
+/* Metric groups fold before the cards get narrower than the reference. */
+@media (max-width: 1023px) {
+  body.layout-owner .admin-metrics--projects,
+  body.layout-owner .admin-metrics--editors {
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  }
+}
+
+/* Below the base nav breakpoint the topbar stacks into rows. Keep the owner
+   topbar on one line and show the nav as an overlay dropdown instead. */
+@media (max-width: 1176px) {
+  body.layout-owner .page-content > .topbar .topbar__inner {
+    position: relative;
+    flex-direction: row;
+    align-items: center;
+    height: 64px;
+    padding: 0 20px;
+    gap: 10px;
+  }
+
+  body.layout-owner .topbar__brand-row {
+    width: auto;
+    justify-content: flex-start;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  body.layout-owner .nav-toggle { position: static; margin-left: auto; flex-shrink: 0; }
+
+  body.layout-owner .nav-toggle svg { display: block; }
+
+  body.layout-owner .nav-main {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 20px;
+    left: auto;
+    width: min(280px, calc(100vw - 40px));
+    margin: 0;
+    padding: 10px;
+    border: 1px solid var(--owner-border);
+    border-radius: 12px;
+    background: #FFFFFF;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+    max-height: calc(100vh - 90px);
+    overflow-y: auto;
+    z-index: 200;
+  }
+
+  body.layout-owner .nav-main .nav__link,
+  body.layout-owner .nav-main .btn { width: 100%; justify-content: center; }
+}
+
+/* Owner keeps the reference's inline topbar (links, bell, account, logout)
+   on compact-desktop widths where the sidebar is still fixed. Below 1024px
+   the sidebar becomes a drawer and the nav falls back to the overlay menu. */
+@media (max-width: 1176px) and (min-width: 1024px) {
+  body.layout-owner .owner-sidebar-toggle,
+  body.layout-owner .nav-toggle { display: none; }
+
+  body.layout-owner .nav-main {
+    position: static;
+    width: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    max-height: none;
+    overflow: visible;
+    z-index: auto;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+  }
+
+  body.layout-owner .nav-main .nav__link,
+  body.layout-owner .nav-main .btn { width: auto; }
+}
+
+@media (max-width: 1023px) {
+  body.layout-owner .page-content > .topbar,
+  body.layout-owner .page-content > main.container,
+  body.layout-owner .footer { margin-left: 0; }
+
+  body.layout-owner .page-content > .topbar .topbar__inner { padding: 0 20px; }
+
+  body.layout-owner .page-content > main.container { padding: 20px 20px 32px; }
+
+  body.layout-owner .footer > .container { padding: 0 20px; }
+
+  body.layout-owner .owner-sidebar-toggle { display: inline-flex; order: 0; }
+
+  /* Tablet and mobile: the sidebar becomes a slide-out drawer over the page. */
+  body.layout-owner .admin-sidebar {
+    top: 0;
+    width: 272px;
+    height: 100vh;
+    height: 100dvh;
+    transform: translateX(-100%);
+    transition: transform 0.22s ease;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.28);
+    z-index: 220;
+  }
+
+  body.layout-owner .admin-metrics--projects,
+  body.layout-owner .admin-metrics--editors {
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  }
+
+  body.layout-owner.is-sidebar-open .admin-sidebar { transform: none; }
+
+  body.layout-owner .owner-sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.4);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.18s ease, visibility 0.18s ease;
+    z-index: 210;
+  }
+
+  body.layout-owner.is-sidebar-open .owner-sidebar-backdrop { opacity: 1; visibility: visible; }
+}
+
+@media (max-width: 900px) {
+  body.layout-owner .admin-grid--two { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 767px) {
+  body.layout-owner .pv-workspace__header { align-items: flex-start; }
+
+  body.layout-owner .brand { font-size: 15px; }
+
+  body.layout-owner .admin-page-head { margin-bottom: 16px; }
+
+  body.layout-owner .admin-metrics { gap: 12px; margin-bottom: 12px; }
+
+  body.layout-owner .admin-metrics--projects .admin-metric,
+  body.layout-owner .admin-metrics--editors .admin-metric { min-height: 70px; padding: 12px 14px; }
+
+  body.layout-owner .admin-metrics--projects .admin-metric h2,
+  body.layout-owner .admin-metrics--editors .admin-metric h2 { font-size: 20px; }
+
+  body.layout-owner .overdue-warning { flex-wrap: wrap; padding: 12px 14px; }
+
+  body.layout-owner .admin-grid--two > .card,
+  body.layout-owner .admin-main > .card { padding: 16px; }
+}
+
+@media (max-width: 599px) {
+  body.layout-owner .workload-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 480px) {
+  body.layout-owner .page-content > .topbar .topbar__inner { padding: 0 14px; gap: 12px; height: 60px; }
+
+  body.layout-owner .brand__text { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  body.layout-owner .page-content > main.container { padding: 16px 14px 28px; }
+
+  body.layout-owner .footer > .container { padding: 0 14px; }
+
+  body.layout-owner .owner-stat { padding: 14px; }
+
+  body.layout-owner .owner-stat__value { font-size: 24px; }
+}

@@ -12,7 +12,7 @@
   </div>
 </section>
 
-<section class="admin-metrics">
+<section class="admin-metrics admin-metrics--projects">
   <article class="card admin-metric"><p class="muted small">Projects Today</p><h2><%= projectMetrics.projectsToday %></h2></article>
   <article class="card admin-metric"><p class="muted small">Pending Assignment</p><h2><%= projectMetrics.pendingAssignment %></h2></article>
   <article class="card admin-metric"><p class="muted small">Assigned</p><h2><%= projectMetrics.assigned %></h2></article>
@@ -23,7 +23,7 @@
   <article class="card admin-metric"><p class="muted small">Payments Done</p><h2><%= projectMetrics.paid %></h2></article>
 </section>
 
-<section class="admin-metrics">
+<section class="admin-metrics admin-metrics--editors">
   <article class="card admin-metric"><p class="muted small">Editors Available</p><h2 style="color:var(--success)"><%= editorMetrics.available %></h2></article>
   <article class="card admin-metric"><p class="muted small">Editors Busy</p><h2 style="color:var(--warning)"><%= editorMetrics.busy %></h2></article>
   <article class="card admin-metric"><p class="muted small">Editors on Leave</p><h2 style="color:var(--danger)"><%= editorMetrics.onLeave %></h2></article>
@@ -47,7 +47,7 @@
 <% } %>
 
 <div class="admin-grid--two">
-  <div class="card admin-panel" style="margin:0">
+  <div class="card admin-panel admin-panel--workload" style="margin:0">
     <h2 class="h2" style="margin-top:0">Editor Workload</h2>
     <div class="workload-grid">
       <% editorWorkload.forEach(function(editor) { %>
@@ -72,7 +72,7 @@
     </div>
   </div>
 
-  <div class="card admin-panel" style="margin:0">
+  <div class="card admin-panel admin-panel--deadlines" style="margin:0">
     <h2 class="h2" style="margin-top:0">Upcoming Deadlines</h2>
     <% if (!upcomingDeadlines.length) { %>
       <p class="muted">No upcoming deadlines.</p>

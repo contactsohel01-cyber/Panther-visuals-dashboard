@@ -89,7 +89,7 @@ test.describe("Sidebar Navigation", () => {
     await page.goto("/admin/workspace");
     await page.waitForLoadState("networkidle");
     const text = await page.locator(".admin-sidebar").innerText();
-    expect(text).toContain("Workspace");
+    await expect(page.locator('.admin-sidebar__link[href="/admin/workspace"]')).toHaveCount(0);
     expect(text).toContain("Dashboard");
     expect(text).toContain("Projects");
     expect(text).toContain("Clients");

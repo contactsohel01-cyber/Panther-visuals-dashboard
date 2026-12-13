@@ -37,7 +37,7 @@ test("Owner sees the consolidated financial dashboard", async ({ page }) => {
   await page.goto("/admin/financial-dashboard");
 
   await expect(page.getByRole("heading", { name: "Financial Dashboard", level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Editor Payments — By Editor" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Editor Payments", level: 2 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Manager Commissions" })).toBeVisible();
   await expect(page.getByText("Editor Outstanding")).toBeVisible();
 });

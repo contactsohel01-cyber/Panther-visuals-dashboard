@@ -8,6 +8,29 @@
     <script src="/js/payment-actions.js" defer></script>
     <script>
       (function () {
+        var toggle = document.querySelector("[data-sidebar-toggle]");
+        var sidebar = document.getElementById("admin-sidebar");
+        if (!toggle || !sidebar) return;
+        var backdrop = document.querySelector("[data-sidebar-backdrop]");
+        function close() {
+          document.body.classList.remove("is-sidebar-open");
+          toggle.setAttribute("aria-expanded", "false");
+        }
+        toggle.addEventListener("click", function () {
+          var open = document.body.classList.toggle("is-sidebar-open");
+          toggle.setAttribute("aria-expanded", open ? "true" : "false");
+        });
+        if (backdrop) backdrop.addEventListener("click", close);
+        document.addEventListener("keydown", function (e) {
+          if (e.key === "Escape") close();
+        });
+        sidebar.addEventListener("click", function (e) {
+          if (e.target.closest("a") && window.innerWidth < 1024) close();
+        });
+      })();
+    </script>
+    <script>
+      (function () {
         var btn = document.querySelector("[data-nav-toggle]");
         var nav = document.getElementById("main-nav");
         if (!btn || !nav) return;

@@ -11,12 +11,17 @@
       <script src="/js/notification-manager.js" defer></script>
     <% } %>
   </head>
-  <body<%= currentUser ? ` data-role="${currentUser.role}" data-user-id="${currentUser.id}"` : "" %>>
+  <body class="<%= currentUser && currentUser.role === "owner" ? "layout-owner" : "" %>"<%= currentUser ? ` data-role="${currentUser.role}" data-user-id="${currentUser.id}"` : "" %>>
     <div class="page-content">
       <header class="topbar">
         <div class="container topbar__inner">
           <div class="topbar__brand-row">
-            <a class="brand" href="/"><img src="/images/logo.jpeg" alt="Panther Corporation" class="brand-logo" />Panther Corporation</a>
+            <% if (currentUser && currentUser.role === "owner") { %>
+              <button type="button" class="owner-sidebar-toggle" data-sidebar-toggle aria-controls="admin-sidebar" aria-expanded="false" aria-label="Open menu">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h18"/></svg>
+              </button>
+            <% } %>
+            <a class="brand" href="/"><img src="/images/logo.jpeg" alt="Panther Corporation" class="brand-logo" /><span class="brand__text">Panther Corporation</span></a>
           </div>
 
           <nav id="main-nav" class="nav nav-main" aria-label="Main">
@@ -47,7 +52,7 @@
                 <ul class="notif-list" data-notif-list></ul>
               </div>
 
-              <span class="nav__text nav-main__greet"><%= currentUser.name %></span>
+              <span class="nav__text nav-main__greet"><%= currentUser.name %><% if (currentUser.role === "owner") { %><span class="owner-avatar" aria-hidden="true"><%= currentUser.name.trim().charAt(0).toUpperCase() %></span><% } %></span>
 
               <form method="post" action="/logout" class="inline nav-main__logout">
                 <button class="btn btn--ghost nav-main__logout-btn" type="submit">Logout</button>
@@ -58,7 +63,7 @@
             <% } %>
           </nav>
 
-          <button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="main-nav" aria-label="Open menu">&#9776;</button>
+          <button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="main-nav" aria-label="Open menu"><% if (currentUser && currentUser.role === "owner") { %><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><% } else { %>&#9776;<% } %></button>
         </div>
       </header>
 
