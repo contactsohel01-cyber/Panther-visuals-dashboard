@@ -1,30 +1,33 @@
 <nav class="admin-sidebar__nav" aria-label="Admin navigation">
-  <a class="admin-sidebar__link <%= activeSection === "workspace" ? "is-active" : "" %>" href="/admin/workspace">Workspace</a>
-  <a class="admin-sidebar__link <%= activeSection === "dashboard" ? "is-active" : "" %>" href="/admin">Dashboard</a>
-  <a class="admin-sidebar__link <%= activeSection === "editors" ? "is-active" : "" %>" href="/admin/editors">Editors</a>
-  <a class="admin-sidebar__link <%= activeSection === "assets" ? "is-active" : "" %>" href="/admin/clients">Assets</a>
-  <a class="admin-sidebar__link <%= activeSection === "projects" ? "is-active" : "" %>" href="/admin/projects">Projects</a>
-  <a class="admin-sidebar__link <%= activeSection === "clients" ? "is-active" : "" %>" href="/admin/clients">Clients</a>
-  <a class="admin-sidebar__link <%= activeSection === "tutorials" ? "is-active" : "" %>" href="/admin/tutorials">Tutorials</a>
+  <p class="admin-sidebar__group-label">Workspace</p>
+  <a class="admin-sidebar__link <%= activeSection === "workspace" ? "is-active" : "" %>" href="/admin/workspace"><svg class="admin-sidebar__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Workspace</span></a>
+  <a class="admin-sidebar__link <%= activeSection === "dashboard" ? "is-active" : "" %>" href="/admin"><svg class="admin-sidebar__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/></svg><span>Dashboard</span></a>
+  <a class="admin-sidebar__link <%= activeSection === "editors" ? "is-active" : "" %>" href="/admin/editors"><svg class="admin-sidebar__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Editors</span></a>
+  <a class="admin-sidebar__link <%= activeSection === "assets" ? "is-active" : "" %>" href="/admin/clients"><svg class="admin-sidebar__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 4.9-9 4.9-9-4.9z"/><path d="m3 11.9 9 4.9 9-4.9"/><path d="m3 16.9 9 4.9 9-4.9"/></svg><span>Assets</span></a>
+  <p class="admin-sidebar__group-label">Projects</p>
+  <a class="admin-sidebar__link <%= activeSection === "projects" ? "is-active" : "" %>" href="/admin/projects"><svg class="admin-sidebar__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Projects</span></a>
+  <a class="admin-sidebar__link <%= activeSection === "clients" ? "is-active" : "" %>" href="/admin/clients"><svg class="admin-sidebar__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>Clients</span></a>
+  <a class="admin-sidebar__link <%= activeSection === "tutorials" ? "is-active" : "" %>" href="/admin/tutorials"><svg class="admin-sidebar__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span>Tutorials</span></a>
+  <% if (currentUser && currentUser.role === "owner") { %>
+    <a class="admin-sidebar__link <%= activeSection === "managers" ? "is-active" : "" %>" href="/admin/managers"><svg class="admin-sidebar__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg><span>Managers</span></a>
+  <% } %>
+  <p class="admin-sidebar__group-label">Finance</p>
+  <% if (currentUser && currentUser.role === "owner") { %>
+    <a class="admin-sidebar__link <%= activeSection === "financial-dashboard" ? "is-active" : "" %>" href="/admin/financial-dashboard"><svg class="admin-sidebar__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15v3"/><path d="M12 10v8"/><path d="M17 6v12"/></svg><span>Financials</span></a>
+  <% } %>
+  <% if (currentUser && currentUser.role === "owner") { %>
+    <a class="admin-sidebar__link <%= activeSection === "payment-status" ? "is-active" : "" %>" href="/admin/payment-status"><svg class="admin-sidebar__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="2"/><path d="M1 10h22"/></svg><span>Payment Status</span></a>
+  <% } %>
   <% if (currentUser && currentUser.role === "admin") { %>
-    <a class="admin-sidebar__link <%= activeSection === "profits" ? "is-active" : "" %>" href="/admin/profits">Earnings</a>
+    <a class="admin-sidebar__link <%= activeSection === "profits" ? "is-active" : "" %>" href="/admin/profits"><svg class="admin-sidebar__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg><span>Earnings</span></a>
   <% } %>
   <% if (currentUser && currentUser.role === "admin") { %>
-    <a class="admin-sidebar__link <%= activeSection === "editor-payments" ? "is-active" : "" %>" href="/admin/editor-payments">Editor Payments</a>
-  <% } %>
-  <% if (currentUser && currentUser.role === "owner") { %>
-    <a class="admin-sidebar__link <%= activeSection === "managers" ? "is-active" : "" %>" href="/admin/managers">Managers</a>
-  <% } %>
-  <% if (currentUser && currentUser.role === "owner") { %>
-    <a class="admin-sidebar__link <%= activeSection === "financial-dashboard" ? "is-active" : "" %>" href="/admin/financial-dashboard">Financials</a>
-  <% } %>
-  <% if (currentUser && currentUser.role === "owner") { %>
-    <a class="admin-sidebar__link <%= activeSection === "payment-status" ? "is-active" : "" %>" href="/admin/payment-status">Payment Status</a>
+    <a class="admin-sidebar__link <%= activeSection === "editor-payments" ? "is-active" : "" %>" href="/admin/editor-payments"><svg class="admin-sidebar__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg><span>Editor Payments</span></a>
   <% } %>
   <% if (currentUser && (currentUser.role === "admin" || currentUser.role === "owner")) { %>
-    <a class="admin-sidebar__link <%= activeSection === "analytics" ? "is-active" : "" %>" href="/admin/analytics">Analytics</a>
+    <a class="admin-sidebar__link <%= activeSection === "analytics" ? "is-active" : "" %>" href="/admin/analytics"><svg class="admin-sidebar__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg><span>Analytics</span></a>
   <% } %>
   <% if (currentUser && currentUser.role === "admin") { %>
-    <a class="admin-sidebar__link <%= activeSection === "users" ? "is-active" : "" %>" href="/admin/users">All Users</a>
+    <a class="admin-sidebar__link <%= activeSection === "users" ? "is-active" : "" %>" href="/admin/users"><svg class="admin-sidebar__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg><span>All Users</span></a>
   <% } %>
 </nav>

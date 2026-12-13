@@ -1,10 +1,12 @@
 <%- include("../partials/header", { pageTitle }) %>
 <%- include("./partials/layout-start", { activeSection }) %>
 
-<section class="admin-page-head">
+<div class="pv-workspace">
+<section class="admin-page-head pv-workspace__header">
   <div>
     <p class="eyebrow">Operations Center</p>
     <h1>Workspace</h1>
+    <p class="muted">Manage and track all your projects in one place.</p>
   </div>
   <div class="admin-actions">
     <a class="btn" href="/admin/projects/new">+ New Project</a>
@@ -18,8 +20,8 @@
   <% }) %>
 </div>
 
-<div class="card admin-panel admin-toolbar">
-  <form method="get" action="/admin/workspace" class="admin-filter-bar" id="workspace-filters">
+<div class="card admin-panel pv-filters-card">
+  <form method="get" action="/admin/workspace" class="admin-filter-bar pv-filter-bar" id="workspace-filters">
     <input type="hidden" name="tab" value="<%= currentTab %>" />
     <label style="flex:1;min-width:180px">
       <span class="sr-only">Search</span>
@@ -58,17 +60,17 @@
         <option value="due_desc" <%= filters.sort === "due_desc" ? "selected" : "" %>>Due Date (Latest)</option>
       </select>
     </label>
-    <button class="btn" type="submit">Apply</button>
-    <a class="btn btn--outline" href="/admin/workspace?tab=<%= currentTab %>">Reset</a>
+    <button class="btn pv-filter-apply" type="submit">Apply</button>
+    <a class="btn btn--outline pv-filter-reset" href="/admin/workspace?tab=<%= currentTab %>">Reset</a>
   </form>
 </div>
 
-<div class="card admin-panel" style="padding:12px 16px">
-  <div class="type-chips-row" data-chips-for="<%= currentTab %>" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-    <span style="font-weight:600;font-size:13px;color:var(--muted);margin-right:8px">Project Type</span>
-    <a class="type-chip<%= filters.type === 'all' ? ' is-active' : '' %>" href="<%= typeHref('all') %>" style="display:inline-block;padding:6px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:<%= filters.type === 'all' ? 'var(--primary-soft)' : 'var(--card)' %>;color:<%= filters.type === 'all' ? 'var(--primary)' : 'var(--text)' %>;cursor:pointer;font-size:13px;font-weight:500;text-decoration:none">All (<%= typeChips[currentTab].total %>)</a>
+<div class="card admin-panel pv-type-card">
+  <div class="type-chips-row pv-type-chips" data-chips-for="<%= currentTab %>">
+    <span class="pv-type-label">Project Type</span>
+    <a class="type-chip pv-type-chip<%= filters.type === 'all' ? ' is-active' : '' %>" href="<%= typeHref('all') %>">All (<%= typeChips[currentTab].total %>)</a>
     <% typeChips[currentTab].types.forEach(function(type) { %>
-      <a class="type-chip<%= filters.type === type ? ' is-active' : '' %>" href="<%= typeHref(type) %>" style="display:inline-block;padding:6px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:<%= filters.type === type ? 'var(--primary-soft)' : 'var(--card)' %>;color:<%= filters.type === type ? 'var(--primary)' : 'var(--text)' %>;cursor:pointer;font-size:13px;text-decoration:none"><%= type %> (<%= typeChips[currentTab].counts[type] %>)</a>
+      <a class="type-chip pv-type-chip<%= filters.type === type ? ' is-active' : '' %>" href="<%= typeHref(type) %>"><%= type %> (<%= typeChips[currentTab].counts[type] %>)</a>
     <% }) %>
   </div>
 </div>
@@ -79,33 +81,35 @@
   <% } else { %>
     <div class="editor-cards">
       <% projects.forEach(function(p) { %>
-        <article class="card project-card" data-status="<%= p.status %>" data-priority="<%= p.priority %>">
-          <div class="project-card__head">
-            <h3 class="project-card__name"><a href="/admin/projects/<%= p._id %>"><%= p.projectName %></a></h3>
-            <span class="tag tag--<%= p.badgeColor %>"><%= p.statusLabel %></span>
+        <article class="card project-card pv-project-card" data-status="<%= p.status %>" data-priority="<%= p.priority %>">
+          <div class="project-card__head pv-project-card__header">
+            <div class="pv-project-card__title">
+              <h3 class="project-card__name"><a href="/admin/projects/<%= p._id %>"><%= p.projectName %></a></h3>
+              <% if (p.ownerAssignmentLabel) { %>
+                <span class="tag tag--info pv-assign-label"><%= p.ownerAssignmentLabel %></span>
+              <% } %>
+            </div>
+            <span class="tag tag--<%= p.badgeColor %> pv-status-badge"><%= p.statusLabel %></span>
           </div>
-          <div class="project-card__meta">
-            <span><strong>Client:</strong> <%= p.clientName %></span>
-            <span><strong>Editor:</strong> <% if (p.assignedEditor?.name) { %><a href="/admin/editors/<%= p.assignedEditor._id || p.assignedEditor %>"><%= p.assignedEditor.name %></a><% } else { %><span style="color:var(--warning)">Unassigned</span><% } %></span>
-            <span><strong>Client Amount:</strong> <%= formatMoney(p.payment?.clientAmount) %></span>
-            <span><strong>Editor Amount:</strong> <% if (p.editorAmount > 0) { %><%= formatMoney(p.editorAmount) %><% } else { %><span class="muted">—</span><% } %></span>
-            <span><span class="priority-dot priority-dot--<%= p.priority %>"></span> <span class="capitalize"><%= p.priority %></span></span>
-            <span><strong>Received:</strong> <%= p.receivedDate ? new Date(p.receivedDate).toLocaleDateString("en-IN") : new Date(p.createdAt).toLocaleDateString("en-IN") %></span>
-            <span><strong>Due:</strong> <%= p.dueDate ? new Date(p.dueDate).toLocaleDateString("en-IN") : "—" %></span>
-            <span><strong>Updated:</strong> <%= new Date(p.updatedAt).toLocaleDateString("en-IN") %></span>
-            <% if (p.ownerAssignmentLabel) { %>
-              <span class="tag tag--info" style="font-size:10px"><%= p.ownerAssignmentLabel %></span>
-            <% } %>
+          <div class="project-card__meta pv-project-card__details">
+            <div class="pv-detail"><span class="pv-detail__label">Client</span><span class="pv-detail__value"><%= p.clientName %></span></div>
+            <div class="pv-detail"><span class="pv-detail__label">Editor</span><span class="pv-detail__value"><% if (p.assignedEditor?.name) { %><a href="/admin/editors/<%= p.assignedEditor._id || p.assignedEditor %>"><%= p.assignedEditor.name %></a><% } else { %><span class="pv-unassigned">Unassigned</span><% } %></span></div>
+            <div class="pv-detail"><span class="pv-detail__label">Client Amount</span><span class="pv-detail__value"><%= formatMoney(p.payment?.clientAmount) %></span></div>
+            <div class="pv-detail"><span class="pv-detail__label">Editor Amount</span><span class="pv-detail__value"><% if (p.editorAmount > 0) { %><%= formatMoney(p.editorAmount) %><% } else { %><span class="muted">—</span><% } %></span></div>
+            <div class="pv-detail"><span class="pv-detail__label">Priority</span><span class="pv-detail__value"><span class="priority-dot priority-dot--<%= p.priority %>"></span> <span class="capitalize"><%= p.priority %></span></span></div>
+            <div class="pv-detail"><span class="pv-detail__label">Received</span><span class="pv-detail__value"><%= p.receivedDate ? new Date(p.receivedDate).toLocaleDateString("en-IN") : new Date(p.createdAt).toLocaleDateString("en-IN") %></span></div>
+            <div class="pv-detail"><span class="pv-detail__label">Due</span><span class="pv-detail__value"><%= p.dueDate ? new Date(p.dueDate).toLocaleDateString("en-IN") : "—" %></span></div>
+            <div class="pv-detail"><span class="pv-detail__label">Updated</span><span class="pv-detail__value"><%= new Date(p.updatedAt).toLocaleDateString("en-IN") %></span></div>
           </div>
-          <div class="project-card__actions">
+          <div class="project-card__actions pv-project-card__actions">
             <a class="quick-action-btn" href="/admin/projects/<%= p._id %>">Open Project</a>
             <% if (p.ownerAssignment === "admin" || currentUser.role === "owner") { %>
               <a class="quick-action-btn" href="/admin/projects/<%= p._id %>/edit">Edit</a>
             <% } %>
             <% if (p.status === "pending_assignment") { %>
-              <form class="inline-assign-form" style="display:inline-flex;gap:8px">
+              <form class="inline-assign-form pv-assign-form">
                 <input type="hidden" name="projectId" value="<%= p._id %>" />
-                <select name="editorId" required class="text-sm" style="padding:6px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--card)">
+                <select name="editorId" required class="text-sm pv-assign-select">
                   <option value="">Assign Editor</option>
                   <% editors.forEach(function(e) { %>
                     <option value="<%= e._id %>" <%= e.availability === 'on_leave' ? 'disabled' : '' %> data-availability="<%= e.availability %>" data-active="<%= e.activeCount %>">
@@ -113,11 +117,11 @@
                     </option>
                   <% }) %>
                 </select>
-                <input type="number" name="editorAmount" min="1" step="any" required placeholder="₹ Editor Amount" class="text-sm" style="width:130px;padding:6px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--card)" />
+                <input type="number" name="editorAmount" min="1" step="any" required placeholder="₹ Editor Amount" class="text-sm pv-assign-amount" />
                 <button type="submit" class="btn btn--small">Assign</button>
               </form>
-              <form method="post" action="/admin/projects/<%= p._id %>/delete" style="display:inline">
-                <button type="button" class="quick-action-btn btn-delete" data-id="<%= p._id %>" style="color:var(--danger);border-color:var(--danger)">Delete</button>
+              <form method="post" action="/admin/projects/<%= p._id %>/delete" class="pv-delete-form">
+                <button type="button" class="quick-action-btn btn-delete pv-delete-btn" data-id="<%= p._id %>">Delete</button>
               </form>
             <% } %>
             <% if (p.status === "assigned") { %>
@@ -126,16 +130,16 @@
                 <input type="hidden" name="notes" value="" />
                 <button class="quick-action-btn" type="submit">Continue Workflow</button>
               </form>
-              <form class="inline-assign-form" style="display:inline-flex;gap:8px">
+              <form class="inline-assign-form pv-assign-form">
                 <input type="hidden" name="projectId" value="<%= p._id %>" />
-                <select name="editorId" required class="text-sm" style="padding:6px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--card)">
+                <select name="editorId" required class="text-sm pv-assign-select">
                   <% editors.forEach(function(e) { %>
                     <option value="<%= e._id %>" <%= e.availability === 'on_leave' ? 'disabled' : '' %> <%= String(e._id) === String(p.assignedEditor?._id) ? 'selected' : '' %> data-availability="<%= e.availability %>" data-active="<%= e.activeCount %>">
                       <%= e.name %> — <%= e.specialization || "—" %> (<%= e.availability %>, <%= e.activeCount %> active)
                     </option>
                   <% }) %>
                 </select>
-                <input type="number" name="editorAmount" min="1" step="any" required value="<%= p.editorAmount || '' %>" class="text-sm" style="width:130px;padding:6px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--card)" />
+                <input type="number" name="editorAmount" min="1" step="any" required value="<%= p.editorAmount || '' %>" class="text-sm pv-assign-amount" />
                 <button type="submit" class="btn btn--small">Update</button>
               </form>
             <% } %>
@@ -159,10 +163,10 @@
                 <span class="tag tag--ok">Paid</span>
               <% } else { %>
                 <% if (p.payment?.admin?.status !== "paid" && currentUser.role === "owner") { %>
-                  <button class="quick-action-btn btn-payment" data-id="<%= p._id %>" data-who="admin" style="border-color:var(--success);color:var(--success)">Pay Admin</button>
+                  <button class="quick-action-btn btn-payment pv-pay-btn" data-id="<%= p._id %>" data-who="admin">Pay Admin</button>
                 <% } %>
                 <% if (p.payment?.editor?.status !== "paid") { %>
-                  <button class="quick-action-btn btn-payment" data-id="<%= p._id %>" data-who="editor" style="border-color:var(--success);color:var(--success)">Pay Editor</button>
+                  <button class="quick-action-btn btn-payment pv-pay-btn" data-id="<%= p._id %>" data-who="editor">Pay Editor</button>
                 <% } %>
               <% } %>
             <% } %>
@@ -173,6 +177,7 @@
   <% } %>
   <%- include("../partials/pagination") %>
 </div>
+</div><!-- /.pv-workspace -->
 
 <div id="confirm-dialog" class="confirm-overlay" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
   <div class="confirm-dialog">

@@ -2142,3 +2142,282 @@ fieldset.fieldset legend {
   .editor-tabs { overflow-x: auto; white-space: nowrap; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; }
   .admin-page-head h1 { font-size: 20px; }
 }
+
+/* ════════════════════════════════════════════════════════════════════
+   Panther Visuals modern admin theme (scoped redesign)
+   - Sidebar: dark navy, scoped to .admin-shell (all admin pages share it)
+   - Navbar: admin/owner roles only, via body[data-role] (Editor/Client/public untouched)
+   - Workspace: everything under .pv-workspace (editor pages reuse the base
+     classes and render exactly as before)
+   ════════════════════════════════════════════════════════════════════ */
+
+/* ── Admin sidebar ── */
+
+.admin-shell { grid-template-columns: 250px minmax(0, 1fr); }
+
+.admin-sidebar {
+  background: #111827;
+  border: 1px solid #111827;
+  border-radius: 12px;
+  padding: 18px 12px;
+  position: sticky;
+  top: 84px;
+  min-height: calc(100vh - 132px);
+}
+
+.admin-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 8px 16px;
+  text-decoration: none;
+}
+
+.admin-brand:hover { text-decoration: none; }
+
+.admin-brand__logo {
+  height: 32px;
+  width: 32px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.admin-brand__text {
+  color: #FFFFFF;
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.admin-sidebar__group-label {
+  margin: 14px 8px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #64748B;
+}
+
+.admin-sidebar__nav .admin-sidebar__group-label:first-child { margin-top: 2px; }
+
+.admin-sidebar__link { gap: 10px; min-height: 38px; color: #CBD5E1; }
+
+.admin-sidebar__icon { flex-shrink: 0; opacity: 0.9; }
+
+.admin-sidebar__link:hover { background: rgba(255, 255, 255, 0.07); color: #FFFFFF; }
+
+.admin-sidebar__link.is-active {
+  background: var(--primary);
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+/* ── Admin top navbar (admin + owner roles only) ── */
+
+body[data-role="admin"] .topbar,
+body[data-role="owner"] .topbar {
+  background: #FFFFFF;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+body[data-role="admin"] .topbar__inner,
+body[data-role="owner"] .topbar__inner { height: 64px; }
+
+body[data-role="admin"] .nav-main__greet,
+body[data-role="owner"] .nav-main__greet { font-weight: 600; color: var(--text); }
+
+/* ── Workspace page ── */
+
+.pv-workspace { display: grid; gap: 20px; align-content: start; }
+
+.pv-workspace__header { margin: 4px 0 0; align-items: center; }
+
+.pv-workspace__header .muted { margin: 4px 0 0; }
+
+/* Tabs: server-rendered links, blue active underline */
+.pv-workspace .editor-tabs { gap: 4px; }
+
+.pv-workspace .editor-tab { padding: 10px 18px; font-weight: 600; }
+
+/* Filter card */
+.pv-filters-card { padding: 16px 20px; margin-bottom: 0; }
+
+.pv-workspace .admin-filter-bar input,
+.pv-workspace .admin-filter-bar select {
+  min-height: 40px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  padding: 8px 12px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.pv-workspace .admin-filter-bar input:focus,
+.pv-workspace .admin-filter-bar select:focus {
+  outline: 2px solid var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.pv-filter-apply { min-width: 96px; }
+
+.pv-filter-reset { min-width: 96px; }
+
+/* Project type chips */
+.pv-type-card { padding: 12px 16px; margin-bottom: 0; }
+
+.pv-type-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+.pv-type-label { font-weight: 600; font-size: 13px; color: var(--muted); margin-right: 8px; }
+
+.pv-type-chip {
+  display: inline-block;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.pv-type-chip:hover { border-color: var(--primary); color: var(--primary); text-decoration: none; }
+
+.pv-type-chip.is-active {
+  background: var(--primary-soft);
+  border-color: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+/* Project cards: header / details grid / actions */
+.pv-workspace .editor-tab-content { margin-top: 0; }
+
+.pv-workspace .project-card {
+  padding: 20px;
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+
+.pv-project-card__header {
+  align-items: flex-start;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-light);
+  margin-bottom: 0;
+}
+
+.pv-project-card__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.pv-project-card__title .project-card__name { font-size: 17px; }
+
+.pv-status-badge {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.pv-assign-label { font-size: 10px; }
+
+.pv-project-card__details {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 20px;
+  margin: 14px 0;
+  font-size: 14px;
+}
+
+.pv-detail { display: grid; gap: 2px; min-width: 0; }
+
+.pv-detail__label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.pv-detail__value { color: var(--text); font-weight: 500; overflow-wrap: break-word; }
+
+.pv-unassigned { color: var(--warning); font-weight: 600; }
+
+.pv-project-card__actions {
+  padding-top: 14px;
+  border-top: 1px solid var(--border-light);
+}
+
+.pv-assign-form { display: inline-flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+.pv-assign-select {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  min-height: 34px;
+  font-size: 13px;
+  max-width: 220px;
+}
+
+.pv-assign-amount {
+  width: 130px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  min-height: 34px;
+  font-size: 13px;
+}
+
+.pv-delete-form { display: inline; }
+
+.pv-workspace .pv-delete-btn { color: var(--danger); border-color: var(--danger); }
+
+.pv-workspace .pv-pay-btn { border-color: var(--success); color: var(--success); }
+
+/* ── Responsive: modern admin theme ── */
+
+@media (max-width: 1176px) {
+  .admin-shell { grid-template-columns: minmax(0, 1fr); }
+  .admin-sidebar { position: static; min-height: 0; }
+}
+
+@media (max-width: 900px) {
+  .pv-project-card__details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 480px) {
+  .admin-brand__text { white-space: normal; }
+  .pv-workspace .project-card { padding: 16px; }
+  .pv-project-card__details { grid-template-columns: minmax(0, 1fr); }
+  .pv-assign-form { display: flex; flex-direction: column; align-items: stretch; width: 100%; }
+  .pv-assign-select, .pv-assign-amount { width: 100%; max-width: none; }
+  .pv-workspace .project-card__actions .btn,
+  .pv-workspace .project-card__actions .quick-action-btn { justify-content: center; }
+}
+
+/* ── Admin width utilization: let admin-shell pages use wide viewports ── */
+/* .container caps everything at 1280px; override only for pages that render
+   .admin-shell (admin/owner). Editor, client, public and auth pages keep 1280px. */
+.page-content > main.container:has(> .admin-shell) {
+  max-width: 1600px;
+  width: calc(100% - 32px);
+}
+
+.page-content:has(> main.container > .admin-shell) .topbar__inner {
+  max-width: 1600px;
+  width: calc(100% - 32px);
+}

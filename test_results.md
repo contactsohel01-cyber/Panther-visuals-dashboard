@@ -169,3 +169,42 @@ Observed in screenshots:
 - No page-level horizontal overflow at 1280px.
 
 Payment Status had no completed rows in the seeded data, so its Pay cell was not seen with data. Temporary spec and screenshots were removed after this record.
+
+## Admin UI modernization (sidebar, navbar, workspace) — 2026-12-13
+
+Presentation-only redesign (EJS + CSS). No routes, queries, schemas, auth, financial
+logic, or permissions touched.
+
+| Command | Result |
+| --- | --- |
+| `node --test tests/unit/*.test.mjs` | PASS — exit 0, 64/64 |
+| `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 44/44 |
+| temp `pv-verify` harness: live boot + HTTP checks (7 checks) | PASS — 7/7 |
+| Playwright screenshots (real Chromium, live server + seeded DB) | 1440x900, 768x1024, 390x844 — render correctly, no overflow |
+
+Live-check coverage: all 3 tabs, search/priority/editor/sort/type/page params, empty-filter
+message, New Project page, owner-vs-manager sidebar visibility (Managers/Financials/Payment
+Status hidden from Manager; Earnings/Editor Payments/All Users hidden from Owner),
+shared-layout pages (dashboard, financials, projects), editor/public pages free of admin
+theme, editor blocked from `/admin/workspace`. Screenshots:
+`/tmp/opencode/pv-workspace-{desktop,tablet,mobile}.png`,
+`/tmp/opencode/pv-dashboard-desktop.png`. Harness deleted after run.
+No test files were deleted or skipped. Not committed (per task: do not commit, push, or deploy).
+
+## Workspace width utilization — 2026-12-13
+
+CSS-only layout widening (`.container` 1280px cap → 1600px for admin-shell pages).
+No EJS, routes, queries, auth, or permissions touched.
+
+| Command | Result |
+| --- | --- |
+| `node --test tests/unit/*.test.mjs` | PASS — exit 0, 64/64 |
+| `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 44/44 |
+| temp `pv-width` harness: live boot, HTTP 200 + zero-overflow probe at 6 viewports | PASS — 1920/1440/1366/1024/768/390, all overflow=0px |
+| Playwright screenshots (real Chromium, live server + seeded DB) | workspace 1920/1440/1366/1024/768/390 + dashboard@1920 — no overflow, sidebar usable, filters stack, cards reorganize |
+
+Measured: shell 1280px → 1600px at 1920 viewport (main 1326px); dashboard@1920 also 1600px.
+One self-caught regression fixed in-session: the appended `.admin-shell` grid rule initially
+overrode the `max-width:1176px` single-column stacking (same specificity, later in file) —
+repaired inside the theme's own breakpoint block; 390px verified at 0px overflow after fix.
+Harness deleted after run. No test files changed. Not committed (per task).
