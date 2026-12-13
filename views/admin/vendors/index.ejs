@@ -44,7 +44,7 @@
       <tbody>
         <% vendors.forEach(function(v) { %>
           <tr>
-            <td><%= v.name %></td>
+            <td><a href="/admin/editors/<%= v._id %>"><%= v.name %></a></td>
             <td><%= v.email %></td>
             <td><%= v.contactNumber || "—" %></td>
             <td><%= v.specialization || "—" %></td>

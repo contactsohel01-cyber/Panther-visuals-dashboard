@@ -13,10 +13,10 @@ await mongoose.connect(uri);
 
 const passwordHash = await bcrypt.hash("password123", 10);
 
-const { default: UserModel } = await import("./models/User.js");
-const { default: ClientModel } = await import("./models/Client.js");
-const { default: ProjectModel } = await import("./models/Project.js");
-const { default: NotificationModel } = await import("./models/Notification.js");
+const { default: UserModel } = await import("../models/User.js");
+const { default: ClientModel } = await import("../models/Client.js");
+const { default: ProjectModel } = await import("../models/Project.js");
+const { default: NotificationModel } = await import("../models/Notification.js");
 
 const User = mongoose.models.User || UserModel;
 const Client = mongoose.models.Client || ClientModel;
@@ -69,6 +69,6 @@ const p7 = await Project.create({ client: { name: "Paid Client" }, projectName: 
 
 await mongoose.disconnect();
 
-await import("./server.js");
+await import("../server.js");
 
 console.log("Server started on http://localhost:7890");

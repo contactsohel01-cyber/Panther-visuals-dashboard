@@ -103,7 +103,7 @@ test.describe("Payment status lists", () => {
     }
 
     expect(tabCount).toBe(4);
-    for (const label of ["JR Admin — Paid", "Editor — Pending", "Editor — Paid"]) {
+    for (const label of ["Manager — Paid", "Editor — Pending", "Editor — Paid"]) {
       await page.locator(".editor-tab", { hasText: label }).click();
       await page.waitForLoadState("networkidle");
       await expect(page.locator("h2.h2").first()).toContainText(label);

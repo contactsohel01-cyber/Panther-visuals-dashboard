@@ -44,5 +44,42 @@
   <% } %>
 </div>
 
+<div class="card admin-panel">
+  <h2 class="h2 mt-0">Assigned Projects</h2>
+  <% if (projects.length === 0) { %>
+    <p class="muted">No projects assigned to this Editor yet.</p>
+  <% } else { %>
+    <div style="overflow-x:auto">
+      <table class="table">
+        <thead>
+          <tr><th>Project</th><th>Client</th><th>Status</th><th>Completed</th><th>Editor Amount</th><th>Payment Status</th><th></th></tr>
+        </thead>
+        <tbody>
+          <% projects.forEach(function (p) { %>
+            <tr>
+              <td><a href="/admin/projects/<%= p._id %>"><%= p.projectName %></a></td>
+              <td><%= p.clientName || "—" %></td>
+              <td><%= formatStatus(p.status) %></td>
+              <td><%= p.completedAt ? new Date(p.completedAt).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }) : "—" %></td>
+              <td><%= formatMoney(p.editorAmount) %></td>
+              <td><span class="tag tag--<%= p.paymentStatus === 'paid' ? 'ok' : 'pending' %>"><%= p.paymentStatus === 'paid' ? 'Paid' : 'Pending' %></span></td>
+              <td>
+                <div class="table-actions">
+                <%- include("../partials/pay-button", {
+                  canPay: p.status === "completed" && p.paymentStatus === "pending" && p.canPay,
+                  payUrl: p.payUrl,
+                  projectName: p.projectName,
+                  amount: formatMoney(p.editorAmount)
+                }) %>
+                </div>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>
+
 <%- include("../partials/layout-end") %>
 <%- include("../../partials/footer") %>

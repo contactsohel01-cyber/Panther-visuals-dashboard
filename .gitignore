@@ -21,6 +21,8 @@ Thumbs.db
 coverage/
 
 # Test artifacts
+tests/playwright-report/
+tests/test-results/
 playwright-report/
 test-results/
 
@@ -29,5 +31,6 @@ test-results/
 *.temp
 
 # Credentials / secrets
+secrets/
 atlas-credentials.env
 cookies.txt

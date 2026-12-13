@@ -644,6 +644,10 @@ async function main() {
         [ownerCookie, "/admin"],
         [ownerCookie, "/admin/projects"],
         [ownerCookie, "/admin/projects/" + pPendingAssign._id],
+        [ownerCookie, "/admin/payment-status"],
+        [ownerCookie, "/admin/profits"],
+        [adminACookie, "/admin/editor-payments"],
+        [ownerCookie, "/admin/financial-dashboard"],
         [adminACookie, "/admin/workspace"],
         [adminACookie, "/admin/editors"],
         [editorCookie, "/editor/projects"],
@@ -654,6 +658,32 @@ async function main() {
         const res = await request(cookie, url);
         assert.equal(res.status, 200, `${url} returned ${res.status}`);
       }
+    });
+
+    await check("Editor and Manager profiles render projects and only authorized Pay buttons", async () => {
+      const editorPage = await request(ownerCookie, `/admin/editors/${editor._id}`);
+      assert.equal(editorPage.status, 200);
+      const editorHtml = await editorPage.text();
+      assert.match(editorHtml, /Assigned Projects/);
+      assert.match(editorHtml, /Owner Responsible Unpaid/);
+      assert.match(editorHtml, /UPI ID/);
+      // The Owner may pay this pending, Owner-responsible project.
+      assert.ok(editorHtml.includes(`/admin/projects/${pUnpaidOwnerResp._id}/payment-done/editor`));
+
+      const managerPage = await request(ownerCookie, `/admin/managers/${managerA._id}`);
+      assert.equal(managerPage.status, 200);
+      const managerHtml = await managerPage.text();
+      assert.match(managerHtml, /Commission Summary/);
+      assert.match(managerHtml, /Assigned Projects/);
+
+      // Manager B has no authority over Manager A's Owner-responsible project.
+      const otherManagerPage = await request(adminBCookie, `/admin/managers/${managerA._id}`);
+      assert.equal(otherManagerPage.status, 200);
+      const otherManagerHtml = await otherManagerPage.text();
+      assert.ok(!otherManagerHtml.includes(`/admin/projects/${pUnpaidOwnerResp._id}/payment-done/editor`));
+
+      const editorDenied = await request(editorCookie, `/admin/managers/${managerA._id}`);
+      assert.equal(editorDenied.status, 302);
     });
 
     await check("Legacy project documents remain readable with new optional fields", async () => {

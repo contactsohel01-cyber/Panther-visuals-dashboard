@@ -469,6 +469,21 @@ fieldset.fieldset legend {
 
 .table tbody tr:hover { background: var(--hover); }
 
+/* Action buttons inside a table cell. Keeps them on one row when there is
+   space and wraps them cleanly when the table is compressed. */
+.table-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.table-actions .btn,
+.table-actions form {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
 /* ── Inline utilities ── */
 
 .inline { display: inline; }

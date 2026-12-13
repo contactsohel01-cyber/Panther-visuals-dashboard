@@ -105,7 +105,7 @@
             <tr>
               <td><a class="admin-link" href="/admin/projects/<%= p._id %>"><%= p.projectName %></a></td>
               <td><span class="tag tag--<%= p.badgeColor %>"><%= p.statusLabel %></span></td>
-              <td><%= p.assignedEditorName %></td>
+              <td><% if (p.assignedEditorId) { %><a href="/admin/editors/<%= p.assignedEditorId %>"><%= p.assignedEditorName %></a><% } else { %><%= p.assignedEditorName %><% } %></td>
               <td><%= p.createdAt %></td>
               <td>
                 <% if (p.paymentStatus === "paid") { %>
@@ -142,7 +142,7 @@
                 <tr>
                   <td><a class="admin-link" href="/admin/projects/<%= p._id %>"><%= p.projectName %></a></td>
                   <td><span class="tag tag--<%= p.badgeColor %>"><%= p.statusLabel %></span></td>
-                  <td><%= p.assignedEditorName %></td>
+                  <td><% if (p.assignedEditorId) { %><a href="/admin/editors/<%= p.assignedEditorId %>"><%= p.assignedEditorName %></a><% } else { %><%= p.assignedEditorName %><% } %></td>
                   <td><%= p.createdAt %></td>
                   <td>
                     <% if (p.paymentStatus === "paid") { %>

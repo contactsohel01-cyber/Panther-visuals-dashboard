@@ -52,7 +52,7 @@
     <div class="workload-grid">
       <% editorWorkload.forEach(function(editor) { %>
         <div class="card workload-card" style="<%= !editor.isActive ? 'opacity:0.4' : '' %>">
-          <p class="workload-card__name"><%= editor.name %></p>
+          <p class="workload-card__name"><a href="/admin/editors/<%= editor._id %>"><%= editor.name %></a></p>
           <p class="workload-card__meta">
             <span class="tag tag--<%= editor.availability === 'available' ? 'ok' : editor.availability === 'busy' ? 'warning' : 'danger' %>" style="font-size:10px"><%= editor.availability %></span>
             <%= editor.activeCount %> active &middot; <%= editor.workingCount %> working
@@ -89,7 +89,7 @@
               <span class="priority-dot priority-dot--<%= project.priority %>"></span>
               <span class="deadline-item__date <%= daysRemaining <= 1 ? 'deadline-item__date--urgent' : daysRemaining <= 3 ? 'deadline-item__date--soon' : '' %>"><%= due.toLocaleDateString("en-IN") %></span>
               <span class="muted"><%= daysRemaining <= 0 ? 'Today' : daysRemaining === 1 ? '1 day' : daysRemaining + ' days' %></span>
-              <span class="muted"><%= project.assignedEditor?.name || "Unassigned" %></span>
+              <span class="muted"><% if (project.assignedEditor?.name) { %><a href="/admin/editors/<%= project.assignedEditor._id || project.assignedEditor %>"><%= project.assignedEditor.name %></a><% } else { %>Unassigned<% } %></span>
             </div>
           </div>
         <% }) %>
@@ -170,7 +170,7 @@
             <tr style="<%= isOverdue ? 'background:var(--danger-soft)' : '' %>">
               <td><a class="admin-link" href="/admin/projects/<%= project._id %>"><%= project.projectName %></a></td>
               <td><%= project.clientName %></td>
-              <td><% if (project.assignedEditor?.name) { %><%= project.assignedEditor.name %><% } else { %><span class="muted">Editor Not Assigned</span><% } %></td>
+              <td><% if (project.assignedEditor?.name) { %><a href="/admin/editors/<%= project.assignedEditor._id || project.assignedEditor %>"><%= project.assignedEditor.name %></a><% } else { %><span class="muted">Editor Not Assigned</span><% } %></td>
               <td><span class="priority-dot priority-dot--<%= project.priority %>"></span><span style="text-transform:capitalize"><%= project.priority %></span></td>
               <td><span class="tag tag--<%= project.badgeColor %>"><%= project.statusLabel %></span></td>
               <td><%= formatMoney(project.paymentAmount) %></td>

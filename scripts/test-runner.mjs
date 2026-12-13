@@ -19,9 +19,9 @@ await mongoose.connect(uri);
 
 const passwordHash = await bcrypt.hash("password123", 10);
 
-const { default: UserModel } = await import("./models/User.js");
-const { default: ClientModel } = await import("./models/Client.js");
-const { default: ProjectModel } = await import("./models/Project.js");
+const { default: UserModel } = await import("../models/User.js");
+const { default: ClientModel } = await import("../models/Client.js");
+const { default: ProjectModel } = await import("../models/Project.js");
 
 const User = mongoose.models.User || UserModel;
 const Client = mongoose.models.Client || ClientModel;
@@ -83,7 +83,7 @@ global.__SEED_DATA__ = { owner, admin, editor, client, pStandard, pOwnerViaAdmin
 
 console.log("Seed complete. Starting server...");
 
-const { default: connectDb } = await import("./config/db.js");
+const { default: connectDb } = await import("../config/db.js");
 await connectDb();
 
-const { default: appPromise } = await import("./server.js");
+const { default: appPromise } = await import("../server.js");

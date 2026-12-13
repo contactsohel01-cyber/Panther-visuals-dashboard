@@ -77,7 +77,14 @@ await new Promise((resolve, reject) => {
 
 const result = spawnSync(
   "npx",
-  ["playwright", "test", ...specArgs, "--project=chromium", "--reporter=list"],
+  [
+    "playwright",
+    "test",
+    "--config=config/playwright.config.mjs",
+    ...specArgs,
+    "--project=chromium",
+    "--reporter=list",
+  ],
   {
     cwd: ROOT,
     env: { ...process.env, BASE_URL: `http://localhost:${PORT}` },

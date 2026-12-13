@@ -26,7 +26,7 @@
       <tbody>
         <% managers.forEach(function (manager) { %>
           <tr>
-            <td><strong><%= manager.name %></strong></td>
+            <td><strong><a href="/admin/managers/<%= manager._id %>"><%= manager.name %></a></strong></td>
             <td><%= manager.email %></td>
             <td>
               <% if (manager.isActive) { %>

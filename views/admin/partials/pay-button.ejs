@@ -1,0 +1,8 @@
+<%# Inline Pay action for a pending Editor payment. Rendered only when the
+    route has already decided the current user is authorized. %>
+<% if (typeof canPay !== "undefined" && canPay) { %>
+<button type="button" class="btn btn--ok btn--small js-pay-project"
+  data-pay-url="<%= payUrl %>"
+  data-project-name="<%= projectName || "" %>"
+  data-amount="<%= amount || "" %>">Pay</button>
+<% } %>

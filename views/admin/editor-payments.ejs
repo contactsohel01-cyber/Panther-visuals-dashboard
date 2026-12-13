@@ -45,7 +45,7 @@
 
 <% if (focusedEditorId) { %>
   <div class="card admin-panel">
-    <p class="muted" style="margin:0">Showing pending payouts for <strong><%= focusedEditorName || "this editor" %></strong>. <a class="admin-link" href="/admin/editor-payments">Back to all editors</a></p>
+    <p class="muted" style="margin:0">Showing pending payouts for <strong><a href="/admin/editors/<%= focusedEditorId %>"><%= focusedEditorName || "this editor" %></a></strong>. <a class="admin-link" href="/admin/editor-payments">Back to all editors</a></p>
   </div>
 <% } %>
 
@@ -56,7 +56,7 @@
     <% editors.forEach(function(e) { %>
       <article class="card project-card editor-pay-card" data-name="<%= e.name.toLowerCase() %>" data-due="<%= e.pendingAmount %>" data-completed="<%= e.completedCount %>" data-lastpaid="<%= e.lastPaidAt ? new Date(e.lastPaidAt).getTime() : 0 %>">
         <div class="project-card__head">
-          <h3 class="project-card__name"><%= e.name %></h3>
+          <h3 class="project-card__name"><a href="/admin/editors/<%= e.editorId %>"><%= e.name %></a></h3>
           <% if (e.pendingCount > 0) { %>
             <span class="tag tag--pending">Awaiting Payment</span>
           <% } else { %>

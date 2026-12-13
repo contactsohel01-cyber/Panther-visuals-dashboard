@@ -86,7 +86,7 @@
           </div>
           <div class="project-card__meta">
             <span><strong>Client:</strong> <%= p.clientName %></span>
-            <span><strong>Editor:</strong> <% if (p.assignedEditor?.name) { %><%= p.assignedEditor.name %><% } else { %><span style="color:var(--warning)">Unassigned</span><% } %></span>
+            <span><strong>Editor:</strong> <% if (p.assignedEditor?.name) { %><a href="/admin/editors/<%= p.assignedEditor._id || p.assignedEditor %>"><%= p.assignedEditor.name %></a><% } else { %><span style="color:var(--warning)">Unassigned</span><% } %></span>
             <span><strong>Client Amount:</strong> <%= formatMoney(p.payment?.clientAmount) %></span>
             <span><strong>Editor Amount:</strong> <% if (p.editorAmount > 0) { %><%= formatMoney(p.editorAmount) %><% } else { %><span class="muted">—</span><% } %></span>
             <span><span class="priority-dot priority-dot--<%= p.priority %>"></span> <span class="capitalize"><%= p.priority %></span></span>
@@ -260,10 +260,6 @@ function showInlineError(el, msg) {
         return;
       }
       if (selected.dataset.availability === 'on_leave') { showInlineError(btn, 'Cannot assign: Editor is on leave.'); return; }
-      if (selected.dataset.availability === 'busy' && parseInt(selected.dataset.active) >= 3) {
-        var confirmed = await showConfirm('Editor is fully occupied. Assign anyway?');
-        if (!confirmed) return;
-      }
 
       btn.disabled = true;
       btn.textContent = '...';

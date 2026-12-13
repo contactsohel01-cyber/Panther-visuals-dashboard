@@ -381,24 +381,15 @@ export async function loadFinancialInputs(ProjectModel) {
 
 export async function updateEditorAvailability(editorId, UserModel, ProjectModel) {
   if (!editorId || !UserModel || !ProjectModel) return;
-  const activeCount = await ProjectModel.countDocuments({
-    assignedEditor: editorId,
-    status: { $in: ["assigned", "ongoing"] },
-  });
 
   const editor = await UserModel.findById(editorId);
   if (!editor) return;
 
-  if (activeCount >= 3) {
-    if (editor.availability !== "on_leave") {
-      editor.availability = "busy";
-      await editor.save();
-    }
-  } else {
-    if (editor.availability === "busy") {
-      editor.availability = "available";
-      await editor.save();
-    }
+  // Availability is a manual "leave" signal only: never auto-set "busy" from
+  // project count. Demote any stale auto-"busy" back to "available".
+  if (editor.availability === "busy") {
+    editor.availability = "available";
+    await editor.save();
   }
 }
 

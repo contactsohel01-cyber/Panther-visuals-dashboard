@@ -18,7 +18,7 @@
       </form>
     <% if (project.ownerAssignment) { %>
       <span class="tag tag--info" style="font-size:11px;align-self:center">
-        <%= project.ownerAssignment === 'admin' ? 'Owner → JR Admin' : 'Owner → Editor' %>
+        <%= project.ownerAssignment === 'admin' ? 'Owner → Manager' : 'Owner → Editor' %>
       </span>
     <% } %>
   </div>
@@ -34,7 +34,7 @@
 <section class="admin-metrics">
   <article class="card admin-metric"><p class="muted small">Client</p><h2><%= project.clientRef?.name || project.client?.name || project.clientName || "" %></h2></article>
   <article class="card admin-metric"><p class="muted small">Type</p><h2><span class="tag tag--<%= (project.type || "Short") === "Short" ? "info" : "pending" %>"><%= project.type || "Short" %></span></h2></article>
-  <article class="card admin-metric"><p class="muted small">Editor</p><h2><%= project.assignedEditor?.name || "Unassigned" %></h2></article>
+  <article class="card admin-metric"><p class="muted small">Editor</p><h2><% if (project.assignedEditor?.name) { %><a href="/admin/editors/<%= project.assignedEditor._id || project.assignedEditor %>"><%= project.assignedEditor.name %></a><% } else { %>Unassigned<% } %></h2></article>
   <article class="card admin-metric"><p class="muted small">Priority</p><h2><span class="priority-dot priority-dot--<%= project.priority %>"></span><span class="capitalize"><%= project.priority %></span></h2></article>
   <% if (currentUser.role === "owner") { %>
     <article class="card admin-metric"><p class="muted small">Client Amount</p><h2><%= formatMoney(project.payment?.clientAmount || project.payment?.amount || 0) %></h2></article>
@@ -214,7 +214,7 @@
   <div class="payment-details">
     <div class="payment-detail"><span>Project</span><strong><%= project.projectName %></strong></div>
     <div class="payment-detail"><span>Client</span><strong><%= clientName %></strong></div>
-    <div class="payment-detail"><span>Editor</span><strong><%= editorName %></strong></div>
+    <div class="payment-detail"><span>Editor</span><strong><% if (project.assignedEditor?._id || project.assignedEditor) { %><a href="/admin/editors/<%= project.assignedEditor._id || project.assignedEditor %>"><%= editorName %></a><% } else { %><%= editorName %><% } %></strong></div>
     <% if (currentUser.role === "owner") { %>
     <div class="payment-detail"><span>Client Amount</span><strong><%= formatMoney(project.payment?.clientAmount || project.payment?.amount || 0) %></strong></div>
     <% if (project.editorAmount > 0 || project.payment?.editorAmount > 0) { %>
@@ -256,7 +256,7 @@
       <div class="payment-detail"><span>Status</span><strong><% if (project.payment?.editor?.status === "paid") { %><span class="tag tag--ok">Paid</span><% } else { %><span class="tag tag--pending">Pending</span><% } %></strong></div>
       <div class="payment-detail"><span>Paid On</span><strong><%= project.payment?.editor?.paidAt ? new Date(project.payment.editor.paidAt).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }) : "—" %></strong></div>
       <div class="payment-detail"><span>Paid By</span><strong><%= project.payment?.editor?.paidBy?.name || "—" %></strong></div>
-      <div class="payment-detail"><span>Responsible Payer</span><strong><%= editorResponsibility === "manager" ? ("Manager — " + responsibleManagerName) : "Owner" %></strong></div>
+      <div class="payment-detail"><span>Responsible Payer</span><strong><% if (editorResponsibility === "manager") { %>Manager — <% if (responsibleManagerId) { %><a href="/admin/managers/<%= responsibleManagerId._id || responsibleManagerId %>"><%= responsibleManagerName %></a><% } else { %><%= responsibleManagerName %><% } %><% } else { %>Owner<% } %></strong></div>
       <div class="payment-detail"><span>Actual Payer</span><strong><%= project.payment?.editor?.actualPayer ? (project.payment.editor.actualPayer === "owner" ? "Owner" : "Manager") : "—" %></strong></div>
       <div class="payment-detail"><span>Payment Note</span><strong><%= project.payment?.editor?.note || "—" %></strong></div>
     </div>
@@ -274,7 +274,7 @@
       </div>
       <button class="btn btn--ok btn-payment-done" data-who="editor">Mark Paid to Editor</button>
     <% } else if (project.payment?.editor?.status !== "paid") { %>
-      <p class="muted" style="margin:0"><strong>Waiting for <%= editorResponsibility === "manager" ? responsibleManagerName : "Owner" %></strong></p>
+      <p class="muted" style="margin:0"><strong>Waiting for <% if (editorResponsibility === "manager" && responsibleManagerId) { %><a href="/admin/managers/<%= responsibleManagerId._id || responsibleManagerId %>"><%= responsibleManagerName %></a><% } else if (editorResponsibility === "manager") { %><%= responsibleManagerName %><% } else { %>Owner<% } %></strong></p>
     <% } %>
   </div>
 
@@ -291,7 +291,11 @@
   <h2 class="h2 mt-0">Manager Commission</h2>
   <p class="muted small">Project-specific commission. No amount is calculated until the Owner confirms the method and records an explicit amount.</p>
   <div class="payment-details">
-    <div class="payment-detail"><span>Attributed Manager</span><strong><%= project.manager?.name || project.ownerAdmin?.name || "No Manager attributed" %></strong></div>
+    <div class="payment-detail"><span>Attributed Manager</span><strong>
+      <% var attributedManagerId = project.manager?._id || project.manager || project.ownerAdmin?._id || project.ownerAdmin; %>
+      <% var attributedManagerName = project.manager?.name || project.ownerAdmin?.name; %>
+      <% if (attributedManagerId && attributedManagerName) { %><a href="/admin/managers/<%= attributedManagerId %>"><%= attributedManagerName %></a><% } else { %>No Manager attributed<% } %>
+    </strong></div>
     <div class="payment-detail"><span>Method</span><strong><%= commission.rateType === "unconfirmed" ? "Unconfirmed" : (commission.rateType === "fixed" ? "Fixed amount" : "Percentage") %><%= commission.rateValue !== null && commission.rateValue !== undefined ? (commission.rateType === "percentage" ? (" — " + commission.rateValue + "%") : (" — " + formatMoney(commission.rateValue))) : "" %></strong></div>
     <div class="payment-detail"><span>Computed amount</span><strong><%= commission.confirmed ? formatMoney(commission.amount) : "Not calculated" %></strong></div>
     <div class="payment-detail"><span>Status</span><strong><%= commission.confirmed ? (commission.paid ? "Paid" : "Pending") : "Unconfirmed" %></strong></div>
@@ -336,7 +340,7 @@
       </form>
     <% } %>
   <% } else { %>
-    <p class="muted">Assign this project to a JR Admin (Manager) to attribute a commission.</p>
+    <p class="muted">Assign this project to a Manager to attribute a commission.</p>
   <% } %>
 
   <% if (project.managerCommission?.history?.length) { %>

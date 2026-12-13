@@ -72,7 +72,7 @@
             <th scope="col">Project</th>
             <th scope="col">Client</th>
             <th scope="col">Owner</th>
-            <th scope="col">JR Admin</th>
+            <th scope="col">Manager</th>
             <th scope="col">Editor</th>
             <th scope="col">Completed</th>
             <th scope="col">Paid</th>
@@ -88,8 +88,8 @@
               <td><a class="admin-link" href="/admin/projects/<%= p._id %>"><%= p.projectName %></a></td>
               <td><%= p.clientName %></td>
               <td><%= p.createdBy?.name || "—" %></td>
-              <td><%= p.ownerAdmin?.name || "—" %></td>
-              <td><%= p.assignedEditor?.name || "—" %></td>
+              <td><% if (p.ownerAdmin?.name) { %><a href="/admin/managers/<%= p.ownerAdmin._id %>"><%= p.ownerAdmin.name %></a><% } else { %>—<% } %></td>
+              <td><% if (p.assignedEditor?.name) { %><a href="/admin/editors/<%= p.assignedEditor._id %>"><%= p.assignedEditor.name %></a><% } else { %>—<% } %></td>
               <td><%= p.completedAtFormatted %></td>
               <td><% if (p.paymentStatus === "Paid") { %><%= p.paidAtFormatted %><% } else { %><span class="tag tag--pending">Pending</span><% } %></td>
               <td><%= formatMoney(p.clientAmount) %></td>

@@ -10,7 +10,7 @@
 
 <section class="admin-metrics">
   <article class="card admin-metric">
-    <p class="muted small">Pending JR Admin Payments</p>
+    <p class="muted small">Pending Manager Payments</p>
     <h2 style="color:var(--warning)"><%= pendingJrAdminCount %></h2>
   </article>
   <article class="card admin-metric">
@@ -66,13 +66,38 @@
               <tr>
                 <td><a class="admin-link" href="/admin/projects/<%= p._id %>"><%= p.projectName %></a></td>
                 <td><%= p.clientName %></td>
-                <td><%= p.ownerAdmin?.name || p.assignedEditor?.name || "—" %></td>
+                <td>
+                  <% if (p.ownerAdmin?.name) { %>
+                    <a href="/admin/managers/<%= p.ownerAdmin._id %>"><%= p.ownerAdmin.name %></a>
+                  <% } else if (p.assignedEditor?.name) { %>
+                    <a href="/admin/editors/<%= p.assignedEditor._id %>"><%= p.assignedEditor.name %></a>
+                  <% } else { %>—<% } %>
+                </td>
                 <td><%= p.receivedDate %></td>
                 <td><%= p.completedDate %></td>
                 <td><%= formatMoney(p.paymentAmount) %></td>
                 <td><span class="tag tag--<%= p.adminPaymentBadge %>"><%= p.adminPaymentStatus %></span></td>
                 <td><span class="tag tag--<%= p.editorPaymentBadge %>"><%= p.editorPaymentStatus %></span></td>
-                <td><a class="btn btn--outline btn--small" href="/admin/projects/<%= p._id %>">Open Project</a></td>
+                <td>
+                  <div class="table-actions">
+                  <% if (activeList.key.indexOf("jrAdmin") === 0) { %>
+                    <%- include("./partials/pay-button", {
+                      canPay: p.adminPaymentStatus === "Pending" && p.canPayAdmin,
+                      payUrl: p.payAdminUrl,
+                      projectName: p.projectName,
+                      amount: formatMoney(p.paymentAmount)
+                    }) %>
+                  <% } else { %>
+                    <%- include("./partials/pay-button", {
+                      canPay: p.editorPaymentStatus === "Pending" && p.canPayEditor,
+                      payUrl: p.payEditorUrl,
+                      projectName: p.projectName,
+                      amount: formatMoney(p.paymentAmount)
+                    }) %>
+                  <% } %>
+                  <a class="btn btn--outline btn--small" href="/admin/projects/<%= p._id %>">Open Project</a>
+                  </div>
+                </td>
               </tr>
             <% }) %>
           </tbody>

@@ -5,7 +5,12 @@ import { Project } from "../models/Project.js";
 import { User } from "../models/User.js";
 import { requireDb } from "../middleware/requireDb.js";
 import { requireAuth, requireAdmin, requireOwner } from "../middleware/auth.js";
-import { buildFinancialDashboard, getCommissionState } from "../utils/financials.js";
+import {
+  buildFinancialDashboard,
+  buildCommissionSummary,
+  evaluateEditorPaymentPermission,
+  getCommissionState,
+} from "../utils/financials.js";
 import { normalizeQuery } from "../utils/admin.js";
 import {
   formatStatus,
@@ -116,14 +121,20 @@ ownerRouter.get("/payment-status", async (req, res) => {
         adminPaymentBadge: isPayoutPaid(p, "admin") ? "ok" : "pending",
         editorPaymentStatus: isPayoutPaid(p, "editor") ? "Paid" : "Pending",
         editorPaymentBadge: isPayoutPaid(p, "editor") ? "ok" : "pending",
+        // Authority is decided here, not in the template. A button that this
+        // user may not use is never rendered, and the POST route re-checks it.
+        canPayEditor: evaluateEditorPaymentPermission(req.user, p).allowed,
+        canPayAdmin: req.user.role === "owner" && !isPayoutPaid(p, "admin"),
+        payEditorUrl: `/admin/projects/${p._id}/payment-done/editor`,
+        payAdminUrl: `/admin/projects/${p._id}/payment-done/admin`,
       };
     }
 
     // One list is rendered per request so the page no longer ships every
     // completed project twice over; each list keeps its own page cursor.
     const lists = [
-      { key: "jrAdminPending", label: "JR Admin — Pending", assignee: "JR Admin", badge: "pending", rows: jrAdminPending },
-      { key: "jrAdminPaid", label: "JR Admin — Paid", assignee: "JR Admin", badge: "ok", rows: jrAdminPaid },
+      { key: "jrAdminPending", label: "Manager — Pending", assignee: "Manager", badge: "pending", rows: jrAdminPending },
+      { key: "jrAdminPaid", label: "Manager — Paid", assignee: "Manager", badge: "ok", rows: jrAdminPaid },
       { key: "editorPending", label: "Editor — Pending", assignee: "Editor", badge: "pending", rows: editorPending },
       { key: "editorPaid", label: "Editor — Paid", assignee: "Editor", badge: "ok", rows: editorPaid },
     ];
@@ -237,6 +248,81 @@ ownerRouter.post("/managers", requireOwner, async (req, res) => {
     }
     req.flash("error", "Could not create manager.");
     return res.redirect("/admin/managers/new");
+  }
+});
+
+// Manager profile. Any authenticated Manager or the Owner may view it; the
+// Owner-only controls (edit, commission pay) are gated in the view and by the
+// existing POST route guards.
+ownerRouter.get("/managers/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      req.flash("error", "Manager not found.");
+      return res.redirect("/admin/managers");
+    }
+
+    const manager = await User.findOne({ _id: id, role: "admin" }).lean();
+    if (!manager) {
+      req.flash("error", "Manager not found.");
+      return res.redirect("/admin/managers");
+    }
+
+    const projects = await Project.find({
+      $or: [{ manager: manager._id }, { ownerAdmin: manager._id }],
+    })
+      .populate("assignedEditor", "name email upiId")
+      .populate("clientRef", "name")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const commissionRows = buildCommissionSummary(projects).rows;
+    const commissionByProject = new Map(commissionRows.map((row) => [String(row.projectId), row]));
+
+    const rows = projects.map((p) => {
+      const commission = commissionByProject.get(String(p._id)) || null;
+      const permission = evaluateEditorPaymentPermission(req.user, p);
+      return {
+        _id: p._id,
+        projectName: p.projectName,
+        clientName: p.clientRef?.name || p.client?.name || p.clientName || "",
+        status: p.status,
+        editorId: p.assignedEditor?._id || null,
+        editorName: p.assignedEditor?.name || "Unassigned",
+        editorAmount: getEditorAmount(p),
+        editorPaymentStatus: isPayoutPaid(p, "editor") ? "paid" : "pending",
+        canPayEditor: permission.allowed,
+        payEditorUrl: `/admin/projects/${p._id}/payment-done/editor`,
+        commission,
+        canPayCommission: req.user.role === "owner" && !!commission && commission.status === "pending",
+        payCommissionUrl: `/admin/projects/${p._id}/commission/paid`,
+      };
+    });
+
+    const mine = commissionRows.filter((row) => String(row.managerId || "") === String(manager._id));
+    const confirmed = mine.filter((row) => row.status !== "unconfirmed");
+    const commissionSummary = {
+      earned: confirmed.reduce((sum, row) => sum + Number(row.amount || 0), 0),
+      paid: confirmed.filter((row) => row.status === "paid").reduce((sum, row) => sum + Number(row.amount || 0), 0),
+      pending: confirmed.filter((row) => row.status === "pending").reduce((sum, row) => sum + Number(row.amount || 0), 0),
+      confirmedCount: confirmed.length,
+      unconfirmedCount: mine.length - confirmed.length,
+    };
+
+    res.render("admin/managers/show", {
+      pageTitle: manager.name,
+      activeSection: "managers",
+      manager,
+      projects: rows,
+      commissionSummary,
+      isOwner: req.user.role === "owner",
+      formatMoney,
+      formatStatus,
+    });
+  } catch (err) {
+    console.error("Manager profile error:", err);
+    req.flash("error", "Something went wrong.");
+    return res.redirect("/admin/managers");
   }
 });
 

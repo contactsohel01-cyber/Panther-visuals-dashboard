@@ -76,12 +76,13 @@ adminRouter.get("/", async (req, res) => {
     editorAmount: getEditorAmount(p),
     statusLabel: formatStatus(p.status),
     badgeColor: getBadgeColor(p.status),
-    ownerAssignmentLabel: p.ownerAssignment === "admin" ? "Via JR Admin" : p.ownerAssignment === "direct" ? "Direct to Editor" : null,
+    ownerAssignmentLabel: p.ownerAssignment === "admin" ? "Via Manager" : p.ownerAssignment === "direct" ? "Direct to Editor" : null,
   }));
 
   const editorWorkload = editors.map((e) => {
     const workload = workloadByEditor.get(String(e._id)) || {};
     return {
+      _id: e._id,
       name: e.name,
       email: e.email,
       availability: e.availability,
@@ -249,7 +250,7 @@ adminRouter.get("/workspace", async (req, res) => {
     editorAmount: getEditorAmount(p),
     statusLabel: formatStatus(p.status),
     badgeColor: getBadgeColor(p.status),
-    ownerAssignmentLabel: p.ownerAssignment === "admin" ? "Via JR Admin" : p.ownerAssignment === "direct" ? "Direct to Editor" : null,
+    ownerAssignmentLabel: p.ownerAssignment === "admin" ? "Via Manager" : p.ownerAssignment === "direct" ? "Direct to Editor" : null,
   }));
 
   // Per-tab type chip counts derived from Project.type (not editor specialization)
@@ -322,16 +323,6 @@ adminRouter.post("/workspace/assign", async (req, res) => {
 
     if (editor.availability === "on_leave") {
       return res.status(400).json({ success: false, error: `${editor.name} is on leave.` });
-    }
-
-    if (editor.availability === "busy") {
-      const activeCount = await Project.countDocuments({
-        assignedEditor: editor._id,
-        status: { $in: ["assigned", "ongoing"] },
-      });
-      if (activeCount >= 3) {
-        return res.status(400).json({ success: false, error: `${editor.name} is fully occupied (${activeCount} active projects).` });
-      }
     }
 
     const fromStatus = project.status;
@@ -477,13 +468,35 @@ adminRouter.get("/editors/:id", async (req, res) => {
   const bankDetails = serializeBankDetailsForDisplay(editor.bankDetails);
   delete editor.bankDetails;
 
+  const projects = await Project.find({ assignedEditor: editor._id })
+    .populate("clientRef", "name")
+    .sort({ createdAt: -1 })
+    .lean();
+
+  const projectRows = projects.map((p) => {
+    const permission = evaluateEditorPaymentPermission(req.user, p);
+    return {
+      _id: p._id,
+      projectName: p.projectName,
+      clientName: p.clientRef?.name || p.client?.name || p.clientName || "",
+      status: p.status,
+      completedAt: p.completedAt || null,
+      editorAmount: getEditorAmount(p),
+      paymentStatus: isPayoutPaid(p, "editor") ? "paid" : "pending",
+      canPay: permission.allowed,
+      payUrl: `/admin/projects/${p._id}/payment-done/editor`,
+    };
+  });
+
   res.render("admin/vendors/show", {
     pageTitle: editor.name,
     activeSection: "editors",
     vendor: editor,
     // Read-only, masked projection. Full account numbers are never rendered.
     bankDetails,
+    projects: projectRows,
     formatMoney,
+    formatStatus,
   });
 });
 
@@ -1062,6 +1075,7 @@ adminRouter.get("/clients/:id", async (req, res) => {
       statusLabel: formatStatus(p.status),
       badgeColor: getBadgeColor(p.status),
       assignedEditorName: p.assignedEditor?.name || "Unassigned",
+      assignedEditorId: p.assignedEditor?._id || null,
       createdAt: formatDate(p.createdAt),
       paymentStatus: isPayoutPaid(p, "editor") ? "paid" : "pending",
     }));

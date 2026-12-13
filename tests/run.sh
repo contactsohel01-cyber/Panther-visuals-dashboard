@@ -25,7 +25,7 @@ for i in $(seq 1 30); do
 done
 
 echo "=== Running Playwright tests ==="
-npx playwright test --config=playwright.config.mjs "$@" || TEST_EXIT=$?
+npx playwright test --config=config/playwright.config.mjs "$@" || TEST_EXIT=$?
 
 echo "=== Shutting down test environment ==="
 kill $SERVER_PID 2>/dev/null || true

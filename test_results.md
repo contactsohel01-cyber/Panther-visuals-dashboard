@@ -100,3 +100,72 @@ The new Owner financial dashboard is not part of this pre-existing harness and w
 
 - Playwright full re-run: launched in this session (all 8 specs via `tests/run-e2e.mjs`). The on-disk log shows 102/102 passed from the 2026-12-07 run (~3 minutes); a prior full execution was reported to time out at 600s. Awaiting the in-progress re-run result before marking Playwright fully re-verified in this session.
 - Cloudinary vulnerabilities: RESOLVED — packages removed; `npm audit --omit=dev --audit-level=high` now reports 0 vulnerabilities (previously 2 high for `cloudinary` < 2.7.0, GHSA-g4mf-96x5-5m2c).
+
+## Root directory reorganisation — 2026-12-13 (chore/organize-root-directory)
+
+| Command | Result |
+| --- | --- |
+| `node --test tests/unit/*.test.mjs` | PASS — exit 0, 64/64 |
+| `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 43/43 |
+| `npx playwright test --config=config/playwright.config.mjs --list` | PASS — exit 0, 103 tests in 8 files |
+| `node server.js` (5s background) | PASS — stayed running, no MODULE_NOT_FOUND or config errors |
+| `npx nodemon --config config/nodemon.json server.js` (7s) | PASS — config loaded, watch paths correct |
+
+No test files were deleted. Full detail: `orchestrator/history/2026-12-13.md`.
+
+## UI copy change: "Jr Admin" → "Manager" — 2026-12-13
+
+| Command | Result |
+| --- | --- |
+| `node --test tests/unit/*.test.mjs` | PASS — exit 0, 64/64 |
+| `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 43/43 |
+
+Playwright `tests/filters.spec.mjs` label assertion updated to "Manager — Paid"; Playwright suite not re-run (needs a live server and seeded DB).
+No test files were deleted or skipped.
+
+## Workload cap removal: 3-project Editor limit — 2026-12-13
+
+Removed the artificial `activeCount >= 3` + `availability === "busy"` assignment gates and the
+auto-`busy` flip in `updateEditorAvailability()`. Availability is now a manual leave signal only.
+
+| Command | Result |
+| --- | --- |
+| `node --test tests/unit/*.test.mjs` | PASS — exit 0, 64/64 |
+| `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 43/43 |
+| temp `assign-cap-verify` (55× POST `/admin/workspace/assign`, one editor, then deleted) | PASS — 55/55 succeeded, `activeCount=55`, `availability="available"` |
+
+No existing test asserted the old cap (the `busy` fixtures are a disabled-editor aggregate case and
+seed data, both unaffected), so no test assertions were changed. Playwright suite not re-run
+(needs a live server and seeded DB; change is backend gate + one JS confirm + one help-text line).
+No test files were deleted or skipped.
+
+## Profile links and inline Pay actions — 2026-12-13
+
+| Command | Result |
+| --- | --- |
+| `node --test tests/unit/*.test.mjs` | PASS — exit 0, 64/64 |
+| `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 44/44 |
+
+New integration check `Editor and Manager profiles render projects and only authorized Pay buttons` covers:
+- Editor profile renders assigned projects with UPI and masked bank details.
+- Manager profile renders Commission Summary and assigned projects.
+- Owner sees a Pay URL for a pending Owner-responsible payment.
+- A different Manager does not see that Pay URL.
+- An Editor gets 302 from the Manager profile route.
+
+The existing render check now also loads `/admin/payment-status`, `/admin/profits`, `/admin/financial-dashboard`, and `/admin/editor-payments` (as Manager). No test was deleted or skipped.
+
+## Pay button visual QA — 2026-12-13
+
+| Command | Result |
+| --- | --- |
+| `node tests/run-e2e.mjs tests/qa-pay-button.spec.mjs` (temporary) | PASS — 1/1, screenshots written |
+| `node --test tests/unit/*.test.mjs` | PASS — exit 0, 64/64 |
+| `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 44/44 |
+
+Observed in screenshots:
+- Pay renders as a green `btn btn--ok btn--small` button inside the table row on the Editor profile.
+- Disabled state shows reduced opacity and the text `Processing...`.
+- No page-level horizontal overflow at 1280px.
+
+Payment Status had no completed rows in the seeded data, so its Pay cell was not seen with data. Temporary spec and screenshots were removed after this record.

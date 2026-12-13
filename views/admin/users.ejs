@@ -26,7 +26,15 @@
       <tbody>
         <% users.forEach(function(u) { %>
           <tr>
-            <td><strong><%= u.name %></strong></td>
+            <td><strong>
+              <% if (u.role === 'admin') { %>
+                <a href="/admin/managers/<%= u._id %>"><%= u.name %></a>
+              <% } else if (u.role === 'editor') { %>
+                <a href="/admin/editors/<%= u._id %>"><%= u.name %></a>
+              <% } else { %>
+                <%= u.name %>
+              <% } %>
+            </strong></td>
             <td><%= u.email %></td>
             <td><span class="tag tag--<%= u.role === 'owner' ? 'ok' : u.role === 'admin' ? 'info' : 'pending' %>"><%= u.role %></span></td>
             <td><%= u.isActive ? '<span class="tag tag--ok">Active</span>' : '<span class="tag tag--danger">Disabled</span>' %></td>

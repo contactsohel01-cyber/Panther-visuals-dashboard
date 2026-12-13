@@ -157,16 +157,6 @@ workflowRouter.post(
           req.flash("error", "Cannot assign project. Editor is on leave.");
           return res.redirect("/admin/projects/new");
         }
-        if (editor.availability === "busy") {
-          const activeCount = await Project.countDocuments({
-            assignedEditor: editor._id,
-            status: { $in: ["assigned", "ongoing"] },
-          });
-          if (activeCount >= 3) {
-            req.flash("error", "Editor is fully occupied. Cannot assign more projects.");
-            return res.redirect("/admin/projects/new");
-          }
-        }
       }
 
       // Field default: explicit field input wins; otherwise inherit from editor's specialization
@@ -182,12 +172,12 @@ workflowRouter.post(
       let selectedManagerId = "";
       if (req.user.role === "owner" && isOwnerAssignAdmin && ownerAdmin) {
         if (!mongoose.isValidObjectId(ownerAdmin)) {
-          req.flash("error", "Invalid JR Admin selection.");
+          req.flash("error", "Invalid Manager selection.");
           return res.redirect("/admin/projects/new");
         }
         const manager = await User.findOne({ _id: ownerAdmin, role: "admin", isActive: true });
         if (!manager) {
-          req.flash("error", "Selected JR Admin is inactive or no longer available.");
+          req.flash("error", "Selected Manager is inactive or no longer available.");
           return res.redirect("/admin/projects/new");
         }
         selectedManagerId = String(manager._id);
@@ -195,7 +185,7 @@ workflowRouter.post(
 
       const wantsManagerResponsibility = req.user.role === "owner" && editorPayer === "manager";
       if (wantsManagerResponsibility && !selectedManagerId) {
-        req.flash("error", "Select an active JR Admin before assigning Editor payment responsibility to a Manager.");
+        req.flash("error", "Select an active Manager before assigning Editor payment responsibility to a Manager.");
         return res.redirect("/admin/projects/new");
       }
       const responsiblePayer = wantsManagerResponsibility ? "manager" : "owner";
@@ -307,7 +297,7 @@ workflowRouter.post(
             userName: req.user.name,
             previousStatus: "",
             newStatus: "pending_assignment",
-            notes: `Assigned to JR Admin ${admin.name} for editor assignment`,
+            notes: `Assigned to Manager ${admin.name} for editor assignment`,
           });
         }
       }
@@ -384,7 +374,7 @@ workflowRouter.get(
       paymentAmount: p.payment?.amount || 0,
       statusLabel: formatStatus(p.status),
       badgeColor: getBadgeColor(p.status),
-      ownerAssignmentLabel: p.ownerAssignment === "admin" ? "Via JR Admin" : p.ownerAssignment === "direct" ? "Direct to Editor" : null,
+      ownerAssignmentLabel: p.ownerAssignment === "admin" ? "Via Manager" : p.ownerAssignment === "direct" ? "Direct to Editor" : null,
     }));
 
     res.render("admin/projects/index", {
@@ -603,17 +593,6 @@ workflowRouter.post(
         });
         req.flash("error", `${editor.name} is on leave. Project remains unassigned.`);
         return res.redirect(`/admin/projects/${id}`);
-      }
-
-      if (editor.availability === "busy") {
-        const activeCount = await Project.countDocuments({
-          assignedEditor: editor._id,
-          status: { $in: ["assigned", "ongoing"] },
-        });
-        if (activeCount >= 3) {
-          req.flash("error", `${editor.name} is fully occupied (${activeCount} active projects). Cannot assign.`);
-          return res.redirect(`/admin/projects/${id}`);
-        }
       }
 
       const previousEditorId = project.assignedEditor;

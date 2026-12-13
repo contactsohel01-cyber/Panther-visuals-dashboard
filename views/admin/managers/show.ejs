@@ -1,0 +1,121 @@
+<%- include("../../partials/header", { pageTitle }) %>
+<%- include("../partials/layout-start", { activeSection }) %>
+
+<section class="admin-page-head">
+  <div>
+    <p class="eyebrow">Manager</p>
+    <h1><%= manager.name %></h1>
+    <p class="muted"><%= manager.email %></p>
+  </div>
+  <div class="admin-actions">
+    <a class="btn btn--outline" href="/admin/managers">Back to Managers</a>
+    <% if (isOwner) { %>
+      <a class="btn btn--outline" href="/admin/managers/<%= manager._id %>/edit">Edit</a>
+    <% } %>
+  </div>
+</section>
+
+<section class="admin-metrics">
+  <article class="card admin-metric"><p class="muted small">Commission Earned</p><h2><%= isOwner ? formatMoney(commissionSummary.earned) : "Owner only" %></h2></article>
+  <article class="card admin-metric"><p class="muted small">Commission Paid</p><h2><%= isOwner ? formatMoney(commissionSummary.paid) : "Owner only" %></h2></article>
+  <article class="card admin-metric"><p class="muted small">Commission Pending</p><h2 style="color:var(--warning)"><%= isOwner ? formatMoney(commissionSummary.pending) : "Owner only" %></h2></article>
+  <article class="card admin-metric"><p class="muted small">Assigned Projects</p><h2><%= projects.length %></h2></article>
+</section>
+
+<div class="admin-grid--two">
+  <div class="card">
+    <h3>Details</h3>
+    <table class="table table--details">
+      <tr><td>Status</td><td><span class="tag tag--<%= manager.isActive === false ? 'danger' : 'ok' %>"><%= manager.isActive === false ? "Deactivated" : "Active" %></span></td></tr>
+      <tr><td>Role</td><td>Manager (technical role: admin)</td></tr>
+      <tr><td>Email</td><td><%= manager.email %></td></tr>
+      <tr><td>Joined</td><td><%= manager.createdAt ? new Date(manager.createdAt).toLocaleDateString("en-IN") : "—" %></td></tr>
+      <% if (manager.isActive === false && manager.disabledAt) { %>
+        <tr><td>Deactivated On</td><td><%= new Date(manager.disabledAt).toLocaleDateString("en-IN") %></td></tr>
+      <% } %>
+    </table>
+  </div>
+  <div class="card">
+    <h3>Commission Summary</h3>
+    <% if (!isOwner) { %>
+      <p class="muted">Commission amounts are visible to the Owner only.</p>
+    <% } else { %>
+      <table class="table table--details">
+        <tr><td>Confirmed projects</td><td><%= commissionSummary.confirmedCount %></td></tr>
+        <tr><td>Unconfirmed projects</td><td><%= commissionSummary.unconfirmedCount %></td></tr>
+        <tr><td>Earned</td><td><%= formatMoney(commissionSummary.earned) %></td></tr>
+        <tr><td>Paid</td><td><%= formatMoney(commissionSummary.paid) %></td></tr>
+        <tr><td>Pending</td><td><%= formatMoney(commissionSummary.pending) %></td></tr>
+      </table>
+      <p class="muted small">Only explicitly confirmed amounts are counted.</p>
+    <% } %>
+  </div>
+</div>
+
+<div class="card admin-panel">
+  <h2 class="h2 mt-0">Assigned Projects</h2>
+  <% if (projects.length === 0) { %>
+    <p class="muted">No projects are attributed to this Manager yet.</p>
+  <% } else { %>
+    <div style="overflow-x:auto">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Project</th>
+            <th>Client</th>
+            <th>Editor</th>
+            <th>Status</th>
+            <th>Editor Payment</th>
+            <th>Commission</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% projects.forEach(function (p) { %>
+            <tr>
+              <td><a href="/admin/projects/<%= p._id %>"><%= p.projectName %></a></td>
+              <td><%= p.clientName || "—" %></td>
+              <td>
+                <% if (p.editorId) { %>
+                  <a href="/admin/editors/<%= p.editorId %>"><%= p.editorName %></a>
+                <% } else { %>
+                  <span class="muted"><%= p.editorName %></span>
+                <% } %>
+              </td>
+              <td><%= formatStatus(p.status) %></td>
+              <td><span class="tag tag--<%= p.editorPaymentStatus === 'paid' ? 'ok' : 'pending' %>"><%= p.editorPaymentStatus === 'paid' ? 'Paid' : 'Pending' %></span></td>
+              <td>
+                <% if (!p.commission) { %>
+                  <span class="muted">—</span>
+                <% } else if (p.commission.status === "unconfirmed") { %>
+                  <span class="muted">Unconfirmed</span>
+                <% } else { %>
+                  <span class="tag tag--<%= p.commission.status === 'paid' ? 'ok' : 'pending' %>"><%= p.commission.status === 'paid' ? 'Paid' : 'Pending' %></span>
+                  <% if (isOwner) { %><span class="muted small"><%= formatMoney(p.commission.amount) %></span><% } %>
+                <% } %>
+              </td>
+              <td>
+                <div class="table-actions">
+                <%- include("../partials/pay-button", {
+                  canPay: p.status === "completed" && p.editorPaymentStatus === "pending" && p.canPayEditor,
+                  payUrl: p.payEditorUrl,
+                  projectName: p.projectName,
+                  amount: formatMoney(p.editorAmount)
+                }) %>
+                <% if (p.canPayCommission) { %>
+                  <form method="post" action="<%= p.payCommissionUrl %>" class="inline" onsubmit="return confirm('Mark this Manager commission as paid? This cannot be undone.')">
+                    <button class="btn btn--ok btn--small" type="submit">Pay commission</button>
+                  </form>
+                <% } %>
+                </div>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>
+
+<%- include("../partials/layout-end") %>
+<%- include("../../partials/footer") %>

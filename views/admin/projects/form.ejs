@@ -114,7 +114,7 @@
           <input type="radio" name="ownerAssignment" value="" checked onchange="toggleOwnerAssignment()" /> Standard (no assignment)
         </label>
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
-          <input type="radio" name="ownerAssignment" value="admin" onchange="toggleOwnerAssignment()" /> Assign to JR Admin
+          <input type="radio" name="ownerAssignment" value="admin" onchange="toggleOwnerAssignment()" /> Assign to Manager
         </label>
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
           <input type="radio" name="ownerAssignment" value="direct" onchange="toggleOwnerAssignment()" /> Assign directly to Editor
@@ -123,14 +123,14 @@
     </div>
 
     <div class="form-group" id="ownerAdminGroup" style="display:none">
-      <label for="ownerAdmin">Select JR Admin</label>
+      <label for="ownerAdmin">Select Manager</label>
       <select id="ownerAdmin" name="ownerAdmin">
-        <option value="">— Select JR Admin —</option>
+        <option value="">— Select Manager —</option>
         <% (admins || []).forEach(function(admin) { %>
           <option value="<%= admin._id %>"><%= admin.name %> (<%= admin.email %>)</option>
         <% }) %>
       </select>
-      <p class="form-help">The JR Admin will assign an editor and manage this project.</p>
+      <p class="form-help">The Manager will assign an editor and manage this project.</p>
     </div>
 
     <div class="form-group" id="editorPayerGroup">
@@ -140,10 +140,10 @@
           <input type="radio" name="editorPayer" value="owner" checked /> Owner pays the Editor
         </label>
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
-          <input type="radio" id="managerPayerRadio" name="editorPayer" value="manager" disabled /> Assigned JR Admin pays the Editor
+          <input type="radio" id="managerPayerRadio" name="editorPayer" value="manager" disabled /> Assigned Manager pays the Editor
         </label>
       </div>
-      <p class="form-help">If a Manager is responsible, only that assigned Manager or the Owner can mark the Editor payment as paid. Choosing a Manager requires "Assign to JR Admin" with an active JR Admin selected.</p>
+      <p class="form-help">If a Manager is responsible, only that assigned Manager or the Owner can mark the Editor payment as paid. Choosing a Manager requires "Assign to Manager" with an active Manager selected.</p>
     </div>
     <% } %>
 
@@ -155,7 +155,7 @@
           <option value="<%= editor._id %>" data-specialization="<%= editor.specialization || '' %>" <%= project?.assignedEditor && String(project.assignedEditor._id || project.assignedEditor) === String(editor._id) ? "selected" : "" %>><%= editor.name %> (<%= editor.availability %>)</option>
         <% }) %>
       </select>
-      <p class="form-help">Editors on leave or fully occupied cannot be assigned.</p>
+      <p class="form-help">Editors on leave cannot be assigned.</p>
     </div>
 
     <div class="form-group">
@@ -541,7 +541,7 @@ function toggleOwnerAssignment() {
   if (editorAmountGroup) editorAmountGroup.style.display = selected === 'direct' ? '' : 'none';
 
   // Editor payment responsibility can only be delegated to a Manager when the
-  // project is explicitly assigned to a JR Admin.
+  // project is explicitly assigned to a Manager.
   var managerPayerRadio = document.getElementById('managerPayerRadio');
   if (managerPayerRadio) {
     if (selected !== 'admin') {
