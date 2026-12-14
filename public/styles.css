@@ -3193,3 +3193,394 @@ body.layout-owner .pv-workspace .quick-action-btn.btn-delete:hover {
 
   body.layout-owner .owner-stat__value { font-size: 24px; }
 }
+
+/* ── Clickable Owner Dashboard metric cards (command centre) ── */
+/* Anchors render for all admin roles but activate only under layout-owner,
+   so the Manager dashboard keeps its exact current look and behavior. */
+.admin-metric__link { display: none; }
+
+body.layout-owner .admin-metric--link { position: relative; }
+
+body.layout-owner .admin-metric__link {
+  display: block;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+body.layout-owner .admin-metric__link span {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--primary);
+  opacity: 0;
+  transform: translate(-2px, 2px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+body.layout-owner .admin-metric__link span::before { content: "\2197"; }
+
+body.layout-owner .admin-metric--link:hover {
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+
+body.layout-owner .admin-metric--link:hover .admin-metric__link span,
+body.layout-owner .admin-metric--link:focus-within .admin-metric__link span {
+  opacity: 1;
+  transform: none;
+}
+
+body.layout-owner .admin-metric__link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   Owner Dark / Light Mode (owner-only theme system)
+   - Scoped strictly to body.layout-owner. Other roles are unaffected.
+   - Light mode reuses the approved appearance (no overrides needed).
+   - Dark mode: token remaps first, then targeted fixes for hardcoded colors.
+   - The 2s cross-fade is opt-in via .owner-theme-transition (toggle only),
+     so initial loads never animate. Reduced motion short-circuits it.
+   ════════════════════════════════════════════════════════════════════ */
+
+/* ── Liquid-glass toggle ── */
+
+.owner-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.owner-theme-toggle:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.owner-theme-toggle__track {
+  position: relative;
+  display: block;
+  width: 46px;
+  height: 25px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #E8EDF5 0%, #D4DCE8 100%);
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  box-shadow:
+    inset 0 1px 2px rgba(15, 23, 42, 0.18),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.7),
+    0 1px 2px rgba(15, 23, 42, 0.12);
+  transition: background 0.55s ease, border-color 0.55s ease, box-shadow 0.55s ease;
+}
+
+body.layout-owner[data-owner-theme="dark"] .owner-theme-toggle__track {
+  background: linear-gradient(180deg, #2A3446 0%, #161C27 100%);
+  border-color: rgba(147, 197, 253, 0.28);
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.55),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.08),
+    0 0 10px rgba(37, 99, 235, 0.35);
+}
+
+.owner-theme-toggle__thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 46%),
+    linear-gradient(180deg, #FFFFFF 0%, #E9EEF6 60%, #D5DCE8 100%);
+  box-shadow:
+    0 1px 3px rgba(15, 23, 42, 0.35),
+    inset 0 -1px 2px rgba(15, 23, 42, 0.12);
+  transition: transform 0.55s cubic-bezier(0.34, 1.25, 0.44, 1), background 0.55s ease, box-shadow 0.55s ease;
+}
+
+body.layout-owner[data-owner-theme="dark"] .owner-theme-toggle__thumb {
+  transform: translateX(21px);
+  background:
+    radial-gradient(circle at 32% 28%, rgba(219, 234, 254, 0.9) 0%, rgba(219, 234, 254, 0) 46%),
+    linear-gradient(180deg, #3B4761 0%, #232C40 60%, #161C27 100%);
+  box-shadow:
+    0 1px 4px rgba(0, 0, 0, 0.6),
+    0 0 8px rgba(147, 197, 253, 0.45),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.owner-theme-toggle__icon {
+  position: absolute;
+  top: 50%;
+  margin-top: -6.5px;
+  color: #94A3B8;
+  transition: opacity 0.4s ease, transform 0.55s ease, color 0.55s ease;
+  pointer-events: none;
+}
+
+.owner-theme-toggle__icon--sun { left: 5px; }
+.owner-theme-toggle__icon--moon { right: 5px; opacity: 0; transform: rotate(-70deg) scale(0.6); }
+
+body.layout-owner[data-owner-theme="dark"] .owner-theme-toggle__icon--sun { opacity: 0; transform: rotate(70deg) scale(0.6); }
+body.layout-owner[data-owner-theme="dark"] .owner-theme-toggle__icon--moon { opacity: 1; transform: none; color: #DBEAFE; }
+
+.owner-theme-toggle__glint {
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: -30%;
+  width: 34%;
+  border-radius: 50%;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.55) 50%, rgba(255, 255, 255, 0) 100%);
+  filter: blur(2px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+body.layout-owner.owner-theme-transition .owner-theme-toggle__glint {
+  animation: owner-theme-glint 0.65s ease;
+}
+
+@keyframes owner-theme-glint {
+  0% { left: -30%; opacity: 0; }
+  25% { opacity: 1; }
+  100% { left: 110%; opacity: 0; }
+}
+
+/* ── Dark theme tokens ── */
+
+body.layout-owner[data-owner-theme="dark"] {
+  --owner-bg: #0F141D;
+  --owner-border: #232D40;
+  --owner-ink: #E8EAF0;
+  --owner-muted: #9AA3B2;
+
+  --bg: #0F141D;
+  --card: #161C27;
+  --primary-soft: rgba(37, 99, 235, 0.22);
+  --accent-soft: rgba(124, 58, 237, 0.24);
+  --success-soft: rgba(34, 197, 94, 0.16);
+  --warning-soft: rgba(245, 158, 11, 0.16);
+  --danger-soft: rgba(239, 68, 68, 0.14);
+  --text: #E8EAF0;
+  --muted: #9AA3B2;
+  --border: #232D40;
+  --border-light: #1B2332;
+  --hover: rgba(255, 255, 255, 0.045);
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.45), 0 2px 4px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 10px 28px rgba(0, 0, 0, 0.55);
+}
+
+/* ── Dark component overrides (hardcoded light colors) ── */
+
+/* Top navbar goes dark; sidebar stays light per the reference. */
+body.layout-owner[data-owner-theme="dark"] .page-content > .topbar {
+  background: #0B0E15;
+  border-bottom-color: #1C2330;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+body.layout-owner[data-owner-theme="dark"] .brand { color: #F3F4F6; }
+
+body.layout-owner[data-owner-theme="dark"] .nav-main .nav__link { color: #CBD5E1; }
+
+body.layout-owner[data-owner-theme="dark"] .nav-main .nav__link:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #FFFFFF;
+}
+
+body.layout-owner[data-owner-theme="dark"] .nav-main .nav__link.is-active {
+  background: rgba(37, 99, 235, 0.28);
+  color: #93C5FD;
+}
+
+body.layout-owner[data-owner-theme="dark"] .nav-main__greet { color: #E8EAF0; }
+
+body.layout-owner[data-owner-theme="dark"] .btn.btn--ghost {
+  border-color: #2A3446;
+  color: #E8EAF0;
+  background: transparent;
+}
+
+body.layout-owner[data-owner-theme="dark"] .notif-dropdown {
+  background: #161C27;
+  border-color: #232D40;
+  box-shadow: var(--shadow-lg);
+}
+
+body.layout-owner[data-owner-theme="dark"] .notif-header { border-bottom-color: #232D40; }
+body.layout-owner[data-owner-theme="dark"] .notif-header strong { color: #E8EAF0; }
+
+body.layout-owner[data-owner-theme="dark"] .nav-toggle { color: #CBD5E1; }
+
+/* Sidebar locked to its light appearance in both themes. */
+body.layout-owner[data-owner-theme="dark"] .admin-sidebar {
+  background: #EDF2F7;
+  border-color: #EDF2F7;
+}
+
+body.layout-owner[data-owner-theme="dark"] .admin-sidebar__link { color: #1E293B; }
+
+body.layout-owner[data-owner-theme="dark"] .admin-sidebar__link:hover {
+  background: rgba(15, 23, 42, 0.06);
+  color: #0F172A;
+}
+
+body.layout-owner[data-owner-theme="dark"] .admin-sidebar__link.is-active {
+  background: var(--primary);
+  color: #FFFFFF;
+}
+
+body.layout-owner[data-owner-theme="dark"] .admin-sidebar__group-label { color: #64748B; }
+
+body.layout-owner[data-owner-theme="dark"] .admin-sidebar__group-label:not(:first-child) {
+  border-top-color: rgba(15, 23, 42, 0.1);
+}
+
+/* Flash messages stay legible on dark surfaces. */
+body.layout-owner[data-owner-theme="dark"] .flash--success {
+  background: rgba(34, 197, 94, 0.14);
+  border-color: rgba(34, 197, 94, 0.4);
+  color: #86EFAC;
+}
+
+body.layout-owner[data-owner-theme="dark"] .flash--error {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #FCA5A5;
+}
+
+body.layout-owner[data-owner-theme="dark"] .flash--info {
+  background: rgba(37, 99, 235, 0.16);
+  border-color: rgba(37, 99, 235, 0.45);
+  color: #93C5FD;
+}
+
+/* Semantic tags keep their hues with dark-safe text. */
+body.layout-owner[data-owner-theme="dark"] .tag--muted { background: #2A3446; color: #CBD5E1; }
+body.layout-owner[data-owner-theme="dark"] .tag--pending,
+body.layout-owner[data-owner-theme="dark"] .tag--warning { color: #FCD34D; }
+body.layout-owner[data-owner-theme="dark"] .tag--info { color: #93C5FD; }
+body.layout-owner[data-owner-theme="dark"] .tag--ok { color: #86EFAC; }
+body.layout-owner[data-owner-theme="dark"] .tag--danger { color: #FCA5A5; }
+
+/* Overdue banner: deep red translucent surface. */
+body.layout-owner[data-owner-theme="dark"] .overdue-warning {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #FCA5A5;
+}
+
+body.layout-owner[data-owner-theme="dark"] .overdue-warning a { color: #FCA5A5; }
+
+/* Forms, placeholders, table detail rows. */
+body.layout-owner[data-owner-theme="dark"] input::placeholder,
+body.layout-owner[data-owner-theme="dark"] select::placeholder,
+body.layout-owner[data-owner-theme="dark"] textarea::placeholder { color: #6B7280; }
+
+body.layout-owner[data-owner-theme="dark"] input:hover,
+body.layout-owner[data-owner-theme="dark"] select:hover,
+body.layout-owner[data-owner-theme="dark"] textarea:hover { border-color: #3B4761; }
+
+body.layout-owner[data-owner-theme="dark"] input:focus,
+body.layout-owner[data-owner-theme="dark"] select:focus,
+body.layout-owner[data-owner-theme="dark"] textarea:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.3);
+}
+
+body.layout-owner[data-owner-theme="dark"] .table tbody tr:hover { background: rgba(255, 255, 255, 0.045); }
+
+body.layout-owner[data-owner-theme="dark"] .priority-dot--high { background: #F87171; }
+body.layout-owner[data-owner-theme="dark"] .priority-dot--medium { background: #FBBF24; }
+body.layout-owner[data-owner-theme="dark"] .priority-dot--low { background: #34D399; }
+body.layout-owner[data-owner-theme="dark"] .priority-dot--urgent { background: #EF4444; }
+
+/* Dialogs, dropdowns, popovers. */
+body.layout-owner[data-owner-theme="dark"] .confirm-dialog {
+  background: #161C27;
+  border: 1px solid #232D40;
+  color: #E8EAF0;
+}
+
+body.layout-owner[data-owner-theme="dark"] .alert-inline--error {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #FCA5A5;
+}
+
+body.layout-owner[data-owner-theme="dark"] .alert-inline--success {
+  background: rgba(34, 197, 94, 0.14);
+  border-color: rgba(34, 197, 94, 0.4);
+  color: #86EFAC;
+}
+
+body.layout-owner[data-owner-theme="dark"] .workload-bar { background: rgba(255, 255, 255, 0.12); }
+
+body.layout-owner[data-owner-theme="dark"] .footer { border-top-color: #232D40; }
+
+/* Metric icon chips keep their soft tinted washes in dark mode (reference). */
+
+/* ── Two-second coordinated cross-fade (toggle interactions only) ── */
+
+body.layout-owner.owner-theme-transition .page-content,
+body.layout-owner.owner-theme-transition .page-content *:not(.owner-theme-toggle):not(.owner-theme-toggle *) {
+  transition:
+    background-color 2000ms ease,
+    border-color 2000ms ease,
+    color 2000ms ease,
+    box-shadow 2000ms ease,
+    fill 2000ms ease,
+    stroke 2000ms ease !important;
+}
+
+/* ── Reduced motion: instant, honest theme switch ── */
+
+@media (prefers-reduced-motion: reduce) {
+  body.layout-owner .owner-theme-toggle__thumb,
+  body.layout-owner .owner-theme-toggle__track,
+  body.layout-owner .owner-theme-toggle__icon {
+    transition: none;
+  }
+
+  body.layout-owner .owner-theme-toggle__glint { display: none; }
+
+  body.layout-owner.owner-theme-transition .page-content,
+  body.layout-owner.owner-theme-transition .page-content *:not(.owner-theme-toggle):not(.owner-theme-toggle *) {
+    transition-duration: 0.01ms;
+  }
+}
+
+/* Dark surfaces for owner components that hardcode white backgrounds. */
+body.layout-owner[data-owner-theme="dark"] .admin-metrics--projects .admin-metric,
+body.layout-owner[data-owner-theme="dark"] .admin-metrics--editors .admin-metric,
+body.layout-owner[data-owner-theme="dark"] .admin-main .card,
+body.layout-owner[data-owner-theme="dark"] .workload-card,
+body.layout-owner[data-owner-theme="dark"] .owner-stat,
+body.layout-owner[data-owner-theme="dark"] .pv-workspace .card,
+body.layout-owner[data-owner-theme="dark"] .pv-workspace .quick-action-btn,
+body.layout-owner[data-owner-theme="dark"] .pv-type-chip,
+body.layout-owner[data-owner-theme="dark"] .type-chip {
+  background: #161C27;
+  border-color: #232D40;
+}
+
+body.layout-owner[data-owner-theme="dark"] .pv-workspace .quick-action-btn,
+body.layout-owner[data-owner-theme="dark"] .pv-type-chip,
+body.layout-owner[data-owner-theme="dark"] .type-chip {
+  color: #E8EAF0;
+}

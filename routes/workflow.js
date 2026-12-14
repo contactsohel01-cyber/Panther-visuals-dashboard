@@ -7,7 +7,7 @@ import { User } from "../models/User.js";
 import { Tutorial } from "../models/Tutorial.js";
 import { requireDb } from "../middleware/requireDb.js";
 import { requireAuth, requireAdmin, requireEditor } from "../middleware/auth.js";
-import { normalizeField, normalizeProjectType, normalizeQuery, parsePage, paginate, pageHref } from "../utils/admin.js";
+import { normalizeField, normalizeProjectType, normalizeQuery, parsePage, paginate, pageHref, startOfIstDay } from "../utils/admin.js";
 import {
   evaluateEditorPaymentPermission,
   getCommissionState,
@@ -335,6 +335,14 @@ workflowRouter.get(
     else if (filter === "active") match.status = { $in: ["assigned", "ongoing"] };
     else if (filter === "review") match.status = "submitted";
     else if (filter === "completed") match.status = "completed";
+    else if (filter === "assigned") match.status = "assigned";
+    else if (filter === "ongoing") match.status = "ongoing";
+    else if (filter === "overdue") {
+      match.status = { $ne: "completed" };
+      match.dueDate = { $lt: new Date() };
+    } else if (filter === "today") {
+      match.createdAt = { $gte: startOfIstDay() };
+    }
 
     if (typeFilter === "Short" || typeFilter === "Long") {
       match.type = typeFilter;

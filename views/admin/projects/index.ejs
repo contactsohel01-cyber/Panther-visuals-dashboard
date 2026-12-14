@@ -39,10 +39,14 @@
       <span class="sr-only">Filter</span>
       <select name="filter">
         <option value="all" <%= filter === "all" ? "selected" : "" %>>All</option>
+        <option value="today" <%= filter === "today" ? "selected" : "" %>>Created Today</option>
         <option value="unassigned" <%= filter === "unassigned" ? "selected" : "" %>>Unassigned</option>
+        <option value="assigned" <%= filter === "assigned" ? "selected" : "" %>>Assigned</option>
         <option value="active" <%= filter === "active" ? "selected" : "" %>>Active</option>
         <option value="review" <%= filter === "review" ? "selected" : "" %>>Under Review</option>
+        <option value="ongoing" <%= filter === "ongoing" ? "selected" : "" %>>In Progress</option>
         <option value="completed" <%= filter === "completed" ? "selected" : "" %>>Completed</option>
+        <option value="overdue" <%= filter === "overdue" ? "selected" : "" %>>Overdue</option>
       </select>
     </label>
     <label>

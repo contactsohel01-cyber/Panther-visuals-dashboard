@@ -18,12 +18,30 @@
       <span class="sr-only">Search editors</span>
       <form method="get" action="/admin/editors" style="display:flex;gap:8px">
         <input id="searchInput" name="search" type="search" placeholder="Search by name, email, field, contact..." value="<%= search || '' %>" style="flex:1" />
+        <% if (availability && availability !== "all") { %>
+          <input type="hidden" name="availability" value="<%= availability %>" />
+        <% } %>
         <button class="btn btn--small" type="submit">Search</button>
         <% if (search) { %>
-          <a class="btn btn--small btn--outline" href="/admin/editors">Clear</a>
+          <a class="btn btn--small btn--outline" href="/admin/editors<%= availability && availability !== 'all' ? '?availability=' + availability : '' %>">Clear</a>
         <% } %>
       </form>
     </label>
+    <label>
+      <span class="sr-only">Availability</span>
+      <form method="get" action="/admin/editors">
+        <% if (search) { %><input type="hidden" name="search" value="<%= search %>" /><% } %>
+        <select name="availability" onchange="this.form.submit()">
+          <option value="all" <%= !availability || availability === "all" ? "selected" : "" %>>All Statuses</option>
+          <option value="available" <%= availability === "available" ? "selected" : "" %>>Available</option>
+          <option value="busy" <%= availability === "busy" ? "selected" : "" %>>Busy</option>
+          <option value="on_leave" <%= availability === "on_leave" ? "selected" : "" %>>On Leave</option>
+        </select>
+      </form>
+    </label>
+    <% if (availability && availability !== "all") { %>
+      <a class="btn btn--outline btn--small" href="/admin/editors<%= search ? '?search=' + encodeURIComponent(search) : '' %>">Reset</a>
+    <% } %>
   </div>
 </div>
 
@@ -65,7 +83,7 @@
           </tr>
         <% }) %>
           <% if (vendors.length === 0) { %>
-            <tr><td colspan="7" class="muted">No editors found.<%= search ? ' Try a different search term.' : '' %></td></tr>
+            <tr><td colspan="7" class="muted">No editors found.<%= search || (availability && availability !== "all") ? ' Try a different search term or clear the filter.' : '' %></td></tr>
         <% } %>
       </tbody>
     </table>

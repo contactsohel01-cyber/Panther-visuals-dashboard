@@ -92,7 +92,11 @@ ownerRouter.get("/payment-status", async (req, res) => {
       .lean();
 
     const jrAdminPayments = projects.filter((p) => p.ownerAssignment === "admin");
-    const editorPayments = projects.filter((p) => p.ownerAssignment === "direct");
+    // Editor payout rows cover every other completed project (direct, standard
+    // and unattributed): the Owner may pay any of them — with an explicit
+    // override note when a Manager is responsible — and each row's Pay button
+    // stays individually gated by evaluateEditorPaymentPermission.
+    const editorPayments = projects.filter((p) => p.ownerAssignment !== "admin");
 
     const jrAdminPending = jrAdminPayments.filter((p) => !isPayoutPaid(p, "admin"));
     const jrAdminPaid = jrAdminPayments.filter((p) => isPayoutPaid(p, "admin"));

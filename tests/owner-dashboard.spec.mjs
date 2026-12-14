@@ -90,7 +90,7 @@ test.describe("Owner Dashboard reference layout", () => {
     await expect(page.locator(".admin-panel--deadlines")).toBeVisible();
     // Overdue banner only renders from real data; when present it links out.
     if (await page.locator(".overdue-warning").count()) {
-      await expect(page.locator('.overdue-warning a[href="/admin/projects?filter=active"]')).toBeVisible();
+      await expect(page.locator('.overdue-warning a[href="/admin/projects?filter=overdue"]')).toBeVisible();
     }
   });
 

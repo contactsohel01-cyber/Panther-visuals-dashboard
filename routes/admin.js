@@ -371,8 +371,16 @@ adminRouter.post("/workspace/assign", async (req, res) => {
 
 adminRouter.get("/editors", async (req, res) => {
       const search = normalizeQuery(req.query?.search).slice(0, 100);
+  const availability = ["available", "busy", "on_leave"].includes(req.query?.availability)
+    ? req.query.availability
+    : "all";
 
   const filter = { role: "editor" };
+  if (availability !== "all") {
+    // Same active-editor definition the Owner Dashboard metric counts.
+    filter.availability = availability;
+    filter.isActive = true;
+  }
   if (search) {
     const regex = { $regex: escapeRegex(search), $options: "i" };
     filter.$or = [
@@ -407,6 +415,7 @@ adminRouter.get("/editors", async (req, res) => {
     activeSection: "editors",
     vendors: rows,
     search,
+    availability,
   });
 });
 

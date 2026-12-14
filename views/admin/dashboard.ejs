@@ -13,21 +13,21 @@
 </section>
 
 <section class="admin-metrics admin-metrics--projects">
-  <article class="card admin-metric"><p class="muted small">Projects Today</p><h2><%= projectMetrics.projectsToday %></h2></article>
-  <article class="card admin-metric"><p class="muted small">Pending Assignment</p><h2><%= projectMetrics.pendingAssignment %></h2></article>
-  <article class="card admin-metric"><p class="muted small">Assigned</p><h2><%= projectMetrics.assigned %></h2></article>
-  <article class="card admin-metric"><p class="muted small">In Progress</p><h2><%= projectMetrics.working %></h2></article>
-  <article class="card admin-metric"><p class="muted small">Under Review</p><h2><%= projectMetrics.revision %></h2></article>
-  <article class="card admin-metric"><p class="muted small">Completed</p><h2><%= projectMetrics.completed %></h2></article>
-  <article class="card admin-metric"><p class="muted small">Waiting Payment</p><h2><%= projectMetrics.waitingPayment %></h2></article>
-  <article class="card admin-metric"><p class="muted small">Payments Done</p><h2><%= projectMetrics.paid %></h2></article>
+  <article class="card admin-metric admin-metric--link"><p class="muted small">Projects Today</p><h2><%= projectMetrics.projectsToday %></h2><a class="admin-metric__link" href="/admin/projects?filter=today" aria-label="View projects created today"><span aria-hidden="true"></span></a></article>
+  <article class="card admin-metric admin-metric--link"><p class="muted small">Pending Assignment</p><h2><%= projectMetrics.pendingAssignment %></h2><a class="admin-metric__link" href="/admin/projects?filter=unassigned" aria-label="View projects awaiting assignment"><span aria-hidden="true"></span></a></article>
+  <article class="card admin-metric admin-metric--link"><p class="muted small">Assigned</p><h2><%= projectMetrics.assigned %></h2><a class="admin-metric__link" href="/admin/projects?filter=assigned" aria-label="View assigned projects"><span aria-hidden="true"></span></a></article>
+  <article class="card admin-metric admin-metric--link"><p class="muted small">In Progress</p><h2><%= projectMetrics.working %></h2><a class="admin-metric__link" href="/admin/projects?filter=ongoing" aria-label="View projects in progress"><span aria-hidden="true"></span></a></article>
+  <article class="card admin-metric admin-metric--link"><p class="muted small">Under Review</p><h2><%= projectMetrics.revision %></h2><a class="admin-metric__link" href="/admin/projects?filter=review" aria-label="View projects under review"><span aria-hidden="true"></span></a></article>
+  <article class="card admin-metric admin-metric--link"><p class="muted small">Completed</p><h2><%= projectMetrics.completed %></h2><a class="admin-metric__link" href="/admin/projects?filter=completed" aria-label="View completed projects"><span aria-hidden="true"></span></a></article>
+  <article class="card admin-metric admin-metric--link"><p class="muted small">Waiting Payment</p><h2><%= projectMetrics.waitingPayment %></h2><a class="admin-metric__link" href="/admin/payment-status?list=editorPending" aria-label="View projects awaiting editor payment"><span aria-hidden="true"></span></a></article>
+  <article class="card admin-metric admin-metric--link"><p class="muted small">Payments Done</p><h2><%= projectMetrics.paid %></h2><a class="admin-metric__link" href="/admin/payment-status?list=editorPaid" aria-label="View projects with editor payment done"><span aria-hidden="true"></span></a></article>
 </section>
 
 <section class="admin-metrics admin-metrics--editors">
-  <article class="card admin-metric"><p class="muted small">Editors Available</p><h2 style="color:var(--success)"><%= editorMetrics.available %></h2></article>
-  <article class="card admin-metric"><p class="muted small">Editors Busy</p><h2 style="color:var(--warning)"><%= editorMetrics.busy %></h2></article>
-  <article class="card admin-metric"><p class="muted small">Editors on Leave</p><h2 style="color:var(--danger)"><%= editorMetrics.onLeave %></h2></article>
-  <article class="card admin-metric"><p class="muted small">Overdue Projects</p><h2 style="color:<%= overdueProjects > 0 ? 'var(--danger)' : 'inherit' %>"><%= overdueProjects %></h2></article>
+  <article class="card admin-metric admin-metric--link"><p class="muted small">Editors Available</p><h2 style="color:var(--success)"><%= editorMetrics.available %></h2><a class="admin-metric__link" href="/admin/editors?availability=available" aria-label="View available editors"><span aria-hidden="true"></span></a></article>
+  <article class="card admin-metric admin-metric--link"><p class="muted small">Editors Busy</p><h2 style="color:var(--warning)"><%= editorMetrics.busy %></h2><a class="admin-metric__link" href="/admin/editors?availability=busy" aria-label="View busy editors"><span aria-hidden="true"></span></a></article>
+  <article class="card admin-metric admin-metric--link"><p class="muted small">Editors on Leave</p><h2 style="color:var(--danger)"><%= editorMetrics.onLeave %></h2><a class="admin-metric__link" href="/admin/editors?availability=on_leave" aria-label="View editors on leave"><span aria-hidden="true"></span></a></article>
+  <article class="card admin-metric admin-metric--link"><p class="muted small">Overdue Projects</p><h2 style="color:<%= overdueProjects > 0 ? 'var(--danger)' : 'inherit' %>"><%= overdueProjects %></h2><a class="admin-metric__link" href="/admin/projects?filter=overdue" aria-label="View overdue projects"><span aria-hidden="true"></span></a></article>
 </section>
 
 <% if (profitData && currentUser.role === "admin") { %>
@@ -42,7 +42,7 @@
 <% if (overdueProjects > 0) { %>
   <div class="overdue-warning">
     <strong><%= overdueProjects %></strong> project(s) are past their due date.
-    <a href="/admin/projects?filter=active" style="color:inherit;text-decoration:underline;margin-left:auto">View active projects &rarr;</a>
+    <a href="/admin/projects?filter=overdue" style="color:inherit;text-decoration:underline;margin-left:auto">View overdue projects &rarr;</a>
   </div>
 <% } %>
 

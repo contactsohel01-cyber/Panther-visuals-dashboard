@@ -1,0 +1,287 @@
+// Owner-only Dark/Light mode: persistence, 2s transition, liquid toggle,
+// reduced-motion, role isolation, and regression coverage.
+import { test, expect } from "@playwright/test";
+
+const OWNER = { email: "owner@test.com", password: "password123" };
+const MANAGER = { email: "admin@test.com", password: "password123" };
+const EDITOR = { email: "editor@test.com", password: "password123" };
+
+async function login(page, user) {
+  await page.goto("/login");
+  await page.waitForSelector("input[name=email]");
+  await page.fill("input[name=email]", user.email);
+  await page.fill("input[name=password]", user.password);
+  await page.click("button.btn--full");
+  await page.waitForLoadState("networkidle");
+}
+
+async function theme(page) {
+  return page.evaluate(() => document.body.getAttribute("data-owner-theme"));
+}
+
+async function storedTheme(page) {
+  return page.evaluate(() => {
+    try {
+      return window.localStorage.getItem("panther-owner-theme");
+    } catch (err) {
+      return null;
+    }
+  });
+}
+
+test.describe("Owner theme toggle", () => {
+  test("first visit defaults to light with correct toggle state", async ({ page }) => {
+    await login(page, OWNER);
+    await page.goto("/admin");
+    await page.waitForLoadState("networkidle");
+    expect(await theme(page)).toBe("light");
+    const toggle = page.locator("[data-owner-theme-toggle]");
+    await expect(toggle).toBeVisible();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await expect(toggle).toHaveAttribute("aria-label", "Switch to dark mode");
+    expect(await storedTheme(page)).toBeNull();
+  });
+
+  test("toggle switches to dark and back with persisted state", async ({ page }) => {
+    await login(page, OWNER);
+    await page.goto("/admin");
+    await page.waitForLoadState("networkidle");
+    const toggle = page.locator("[data-owner-theme-toggle]");
+    await toggle.click();
+    await expect.poll(() => theme(page), { timeout: 5000 }).toBe("dark");
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(toggle).toHaveAttribute("aria-label", "Switch to light mode");
+    expect(await storedTheme(page)).toBe("dark");
+    await toggle.click();
+    await expect.poll(() => theme(page), { timeout: 5000 }).toBe("light");
+    expect(await storedTheme(page)).toBe("light");
+  });
+
+  test("theme persists across reload and Owner pages", async ({ page }) => {
+    await login(page, OWNER);
+    await page.goto("/admin");
+    await page.waitForLoadState("networkidle");
+    await page.locator("[data-owner-theme-toggle]").click();
+    await expect.poll(() => theme(page), { timeout: 5000 }).toBe("dark");
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    expect(await theme(page)).toBe("dark");
+    await expect(page.locator("[data-owner-theme-toggle]")).toHaveAttribute("aria-pressed", "true");
+    await page.goto("/admin/workspace?tab=my");
+    await page.waitForLoadState("networkidle");
+    expect(await theme(page)).toBe("dark");
+    // Stored dark must not animate in on load.
+    expect(await page.evaluate(() => document.body.classList.contains("owner-theme-transition"))).toBe(false);
+  });
+
+  test("saved dark theme renders dark from the first paint (no light flash)", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem("panther-owner-theme", "dark");
+    });
+    await login(page, OWNER);
+    await page.goto("/admin");
+    // Earliest observable moment: the bootstrap runs synchronously before
+    // first paint, so the computed background is already the dark surface.
+    const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(bg).toBe("rgb(15, 20, 29)");
+    expect(await theme(page)).toBe("dark");
+    await page.waitForLoadState("networkidle");
+  });
+
+  test("transition is configured for approximately two seconds", async ({ page }) => {
+    await login(page, OWNER);
+    await page.goto("/admin");
+    await page.waitForLoadState("networkidle");
+    await page.locator("[data-owner-theme-toggle]").click();
+    // While the transition class is present, themed surfaces ease over ~2s
+    // (one entry per transitioned property).
+    const durations = await page.evaluate(() => {
+      const card = document.querySelector(".admin-metric");
+      return card ? getComputedStyle(card).transitionDuration.split(",").map((s) => s.trim()) : [];
+    });
+    expect(durations.length).toBeGreaterThan(0);
+    for (const entry of durations) expect(entry).toBe("2s");
+    await expect
+      .poll(() => page.evaluate(() => document.body.classList.contains("owner-theme-transition")), { timeout: 8000 })
+      .toBe(false);
+  });
+
+  test("rapid toggles never leave an inconsistent state", async ({ page }) => {
+    await login(page, OWNER);
+    await page.goto("/admin");
+    await page.waitForLoadState("networkidle");
+    const toggle = page.locator("[data-owner-theme-toggle]");
+    for (let i = 0; i < 5; i++) await toggle.click();
+    await page.waitForTimeout(2400);
+    const [attr, pressed, stored] = await page.evaluate(() => [
+      document.body.getAttribute("data-owner-theme"),
+      document.querySelector("[data-owner-theme-toggle]").getAttribute("aria-pressed"),
+      (() => { try { return window.localStorage.getItem("panther-owner-theme"); } catch (e) { return null; } })(),
+    ]);
+    expect(["light", "dark"]).toContain(attr);
+    expect(pressed).toBe(attr === "dark" ? "true" : "false");
+    expect(stored).toBe(attr);
+    expect(await page.evaluate(() => document.body.classList.contains("owner-theme-transition"))).toBe(false);
+  });
+
+  test("no layout shift or overflow from the toggle or theme", async ({ page }) => {
+    await login(page, OWNER);
+    await page.goto("/admin");
+    await page.waitForLoadState("networkidle");
+    const toggleBox = await page.locator("[data-owner-theme-toggle]").boundingBox();
+    const bellBox = await page.locator("[data-notif-bell]").boundingBox();
+    expect(toggleBox).not.toBeNull();
+    // Toggle sits in the navbar row without overlapping the bell.
+    expect(Math.abs(toggleBox.y - bellBox.y)).toBeLessThan(12);
+    expect(toggleBox.x > bellBox.x + bellBox.width || bellBox.x > toggleBox.x + toggleBox.width).toBe(true);
+    const before = await page.evaluate(() => ({
+      sidebar: document.querySelector(".admin-sidebar").getBoundingClientRect().toJSON(),
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    }));
+    await page.locator("[data-owner-theme-toggle]").click();
+    await expect.poll(() => theme(page), { timeout: 5000 }).toBe("dark");
+    await page.waitForTimeout(2300);
+    const after = await page.evaluate(() => ({
+      sidebar: document.querySelector(".admin-sidebar").getBoundingClientRect().toJSON(),
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    }));
+    expect(after.overflow).toBeLessThanOrEqual(1);
+    expect(after.sidebar.x).toBe(before.sidebar.x);
+    expect(after.sidebar.y).toBe(before.sidebar.y);
+    expect(after.sidebar.width).toBe(before.sidebar.width);
+  });
+
+  test("reduced motion short-circuits the transition", async ({ browser }) => {
+    const ctx = await browser.newContext({ reducedMotion: "reduce" });
+    const page = await ctx.newPage();
+    await login(page, OWNER);
+    await page.goto("/admin");
+    await page.waitForLoadState("networkidle");
+    await page.locator("[data-owner-theme-toggle]").click();
+    await expect.poll(() => theme(page), { timeout: 5000 }).toBe("dark");
+    const duration = await page.evaluate(() => {
+      const card = document.querySelector(".admin-metric");
+      return card ? getComputedStyle(card).transitionDuration : "";
+    });
+    // Near-zero: the theme still switches, without the 2s cross-fade.
+    expect(duration).not.toBe("2s");
+    await ctx.close();
+  });
+
+  test("toggle is Owner-only; other roles are untouched", async ({ page }) => {
+    await login(page, MANAGER);
+    await page.goto("/admin");
+    await page.waitForLoadState("networkidle");
+    await expect(page.locator("[data-owner-theme-toggle]")).toHaveCount(0);
+    await expect(page.locator("body.layout-owner")).toHaveCount(0);
+    expect(await page.evaluate(() => document.body.getAttribute("data-owner-theme"))).toBe("light");
+
+    await login(page, EDITOR);
+    await page.goto("/editor/projects");
+    await page.waitForLoadState("networkidle");
+    await expect(page.locator("[data-owner-theme-toggle]")).toHaveCount(0);
+    expect(await page.evaluate(() => document.body.getAttribute("data-owner-theme"))).toBe("light");
+
+    await page.goto("/login");
+    await expect(page.locator("[data-owner-theme-toggle]")).toHaveCount(0);
+  });
+
+  test("Owner interactions keep working in both themes", async ({ page }) => {
+    await login(page, OWNER);
+    for (const want of ["dark", "light"]) {
+      if ((await theme(page)) !== want) {
+        await page.locator("[data-owner-theme-toggle]").click();
+        await expect.poll(() => theme(page), { timeout: 5000 }).toBe(want);
+      }
+      await page.goto("/admin");
+      await page.waitForLoadState("networkidle");
+      // Dashboard command-centre link still navigates.
+      await page.locator('article.admin-metric a.admin-metric__link[href="/admin/projects?filter=assigned"]').click();
+      await page.waitForURL("**/admin/projects?filter=assigned");
+      // Notification bell still opens; sidebar drawer toggle still present.
+      await page.goto("/admin");
+      await page.waitForLoadState("networkidle");
+      await page.locator("[data-notif-bell]").click();
+      await expect(page.locator("[data-notif-dropdown]")).toBeVisible();
+      await page.keyboard.press("Escape");
+    }
+  });
+
+  test("mobile drawer still works in dark mode", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await login(page, OWNER);
+    await page.goto("/admin");
+    await page.waitForLoadState("networkidle");
+    // At phone widths the navbar collapses into its menu (same as the bell and
+    // logout controls); open it first, then toggle.
+    await page.locator("[data-nav-toggle]").click();
+    await page.locator("[data-owner-theme-toggle]").click();
+    await expect.poll(() => theme(page), { timeout: 5000 }).toBe("dark");
+    await page.locator("[data-nav-toggle]").click();
+    await page.locator("[data-sidebar-toggle]").click();
+    await expect(page.locator("body")).toHaveClass(/is-sidebar-open/);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("body")).not.toHaveClass(/is-sidebar-open/);
+  });
+
+  const shots = [
+    [1920, 1080, "1920"],
+    [1440, 900, "1440"],
+    [1280, 800, "1280"],
+    [1024, 768, "1024"],
+    [768, 1024, "768"],
+    [390, 844, "390"],
+  ];
+  for (const [w, h, tag] of shots) {
+    test(`dashboard screenshots both themes at ${tag}`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      await login(page, OWNER);
+      await page.goto("/admin");
+      await page.waitForLoadState("networkidle");
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `tests/qa-screenshots/owner-theme/dashboard-${tag}-light.png` });
+      if (w < 1024) {
+        await page.locator("[data-nav-toggle]").click();
+      }
+      await page.locator("[data-owner-theme-toggle]").click();
+      await expect.poll(() => theme(page), { timeout: 5000 }).toBe("dark");
+      if (w < 1024) {
+        await page.locator("[data-nav-toggle]").click();
+      }
+      await page.waitForTimeout(2300);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: `tests/qa-screenshots/owner-theme/dashboard-${tag}-dark.png`, fullPage: w < 1440 });
+    });
+  }
+
+  test("key Owner pages render cleanly in dark mode", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await login(page, OWNER);
+    await page.goto("/admin");
+    await page.waitForLoadState("networkidle");
+    await page.locator("[data-owner-theme-toggle]").click();
+    await expect.poll(() => theme(page), { timeout: 5000 }).toBe("dark");
+    await page.waitForTimeout(2300);
+    for (const [route, tag] of [
+      ["/admin/workspace?tab=my", "workspace"],
+      ["/admin/projects", "projects"],
+      ["/admin/editors", "editors"],
+      ["/admin/financial-dashboard", "financials"],
+      ["/admin/payment-status", "payments"],
+      ["/admin/managers", "managers"],
+      ["/admin/analytics", "analytics"],
+    ]) {
+      await page.goto(route);
+      await page.waitForLoadState("networkidle");
+      expect(await theme(page)).toBe("dark");
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: `tests/qa-screenshots/owner-theme/${tag}-dark-1440.png` });
+    }
+  });
+});

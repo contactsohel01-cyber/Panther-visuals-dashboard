@@ -328,3 +328,51 @@ Two stale assertions updated (no app-code change): owner-sidebar no longer lists
 Workspace link for owners (approved reference behavior); financial-dashboard spec
 now expects the committed "Editor Payments" h2 copy. Temp boot harness deleted.
 Screenshots: `tests/qa-screenshots/owner-dashboard/`. Not committed (per task).
+
+## Owner Dashboard command centre (clickable metrics) — 2026-12-14
+
+Every Owner Dashboard metric card navigates to its exact filtered records. Four
+new server-side filters on `GET /admin/projects` (`today`, `assigned`,
+`ongoing`, `overdue`), one new `availability` filter on `GET /admin/editors`,
+payment cards link to the existing payment-status lists, workload/deadline links
+already existed and are now covered. One scope correction on the payment console:
+`Editor — Pending/Paid` lists now include non-Manager-routed completed projects
+(previously invisible there though counted by the dashboard); per-row Pay buttons
+stay permission-gated, manager view unchanged in authorization.
+
+| Command | Result |
+| --- | --- |
+| `node --test tests/unit/*.test.mjs` | PASS — exit 0, 64/64 |
+| `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 44/44 |
+| `node tests/run-e2e.mjs panther-phases workflow filters owner-dashboard owner-dashboard-click` | PASS — 96/96 (14 new command-centre tests) |
+
+New spec covers: all 9 project cards (URL + filter + metric==rows + per-row badge),
+both payment lists (URL + active tab + row badges, empty states), all 3 editor
+filters (URL + select + row counts), workload→editor and deadline→project links,
+real-data overdue banner flow, refresh/back, Reset clearing, 26-record pagination
+keeping the filter, invalid params falling back, editor/manager authorization,
+hover arrow + keyboard Tab/Enter operation, screenshots. Probe projects created
+mid-run are deleted by the suite's cleanup test (shared suites unaffected).
+Two stale assertions updated (owner sidebar without Workspace link; current
+"Editor Payments" h2). Not committed (per task).
+
+## Owner Dark/Light Mode (liquid-glass toggle, 2s cross-fade) — 2026-12-14
+
+Owner-only theme system: `data-owner-theme` on body (light default, localStorage
+`panther-owner-theme` persistence, pre-paint inline bootstrap, deferred
+`public/js/owner-theme.js` controller, ~500ms liquid-glass toggle, opt-in 2s
+cross-fade, `prefers-reduced-motion` short-circuit). No routes, schemas, financial
+logic, permissions, or CSP changes.
+
+| Command | Result |
+| --- | --- |
+| `node --test tests/unit/*.test.mjs` | PASS — exit 0, 64/64 |
+| `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 44/44 |
+| `node tests/run-e2e.mjs panther-phases workflow filters owner-dashboard owner-dashboard-click owner-theme` | PASS — 114/114 (18 new theme tests) |
+
+Theme tests cover: light default, toggle both directions + aria state, reload +
+cross-page persistence, pre-paint dark render, ~2s transition config, rapid-toggle
+consistency, layout/overflow stability, reduced motion, owner-only isolation
+(manager/editor/public unchanged), interactions in both themes, mobile drawer in
+dark mode, 6-viewport screenshots both themes, 7 Owner pages dark-rendered.
+Screenshots: `tests/qa-screenshots/owner-theme/` (19 files). Not committed (per task).
