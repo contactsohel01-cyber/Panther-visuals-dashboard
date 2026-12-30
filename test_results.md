@@ -467,3 +467,13 @@ CSS-only hardening under `body.layout-manager[data-owner-theme="dark"]` maps rem
 | `node --test tests/unit/*.test.mjs` | PASS — exit 0, 80/80 |
 | `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 58/58 |
 | `node tests/run-e2e.mjs panther-phases workflow filters owner-dashboard owner-dashboard-click owner-theme` | PASS — exit 0, 137 passed |
+
+## Analytics paid manager commission all-status owner scope — 2026-12-30
+
+Diagnosed `demo1`: status `assigned`, owner-created, commission paid confirmed ₹100 — analytics dropped it due to completed-only `loadFinancialInputs`. Added approved `loadManagerCommissionInputs` (no status filter, projection `status createdBy projectName client clientRef manager ownerAdmin managerCommission updatedAt createdAt`); owner analytics now uses `getManagerCommissionBuckets(all owner-created projects).paidAmount` for Manager Commission card and subtracts that from completed-scope Revenue−Editor Cost for Total Profit. Manager-created projects remain excluded; manager analytics/financial-dashboard/profits unchanged. Added scope note; unit + integration coverage for assigned non-completed paid commission, pending/unconfirmed exclusion, manager-lead exclusion, and profit equation.
+
+| Command | Result |
+| --- | --- |
+| `node --test tests/unit/*.test.mjs` | PASS — exit 0, 81/81 |
+| `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 59/59 |
+| `node tests/run-e2e.mjs panther-phases workflow filters owner-dashboard owner-dashboard-click owner-theme` | PASS — exit 0, 137 passed |

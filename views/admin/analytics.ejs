@@ -33,6 +33,7 @@
   <article class="card admin-metric"><p class="muted small">Total Profit</p><h2 style="color:<%= totalProfit >= 0 ? 'var(--success)' : 'var(--danger)' %>"><%= formatMoney(totalProfit) %></h2></article>
   <article class="card admin-metric"><p class="muted small">Payments Made</p><h2><%= totalPaid %></h2></article>
 </section>
+<p class="muted small" style="margin:-12px 0 20px">Client Revenue &amp; Editor Cost: completed owner-created projects. Manager Commission: paid confirmed commissions on owner-created projects (all statuses). Total Profit = Revenue − Editor Cost − Manager Commission.</p>
 
 <section class="admin-metrics">
   <article class="card admin-metric"><p class="muted small">Owner-Assigned Projects</p><h2><%= ownerProjects %></h2></article>

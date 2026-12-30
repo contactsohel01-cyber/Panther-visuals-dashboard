@@ -385,6 +385,14 @@ export async function loadFinancialInputs(ProjectModel, filter = {}) {
     .lean();
 }
 
+// Commission inputs across ALL project statuses (paid manager commissions are
+// an outflow regardless of whether the project is completed yet).
+export async function loadManagerCommissionInputs(ProjectModel, filter = {}) {
+  return ProjectModel.find(filter)
+    .select("status createdBy projectName client clientRef manager ownerAdmin managerCommission updatedAt createdAt")
+    .lean();
+}
+
 export async function updateEditorAvailability(editorId, UserModel, ProjectModel) {
   if (!editorId || !UserModel || !ProjectModel) return;
 

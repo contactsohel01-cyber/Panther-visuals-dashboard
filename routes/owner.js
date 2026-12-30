@@ -34,6 +34,7 @@ import {
   computeFinancialSummary,
   isPayoutPaid,
   loadFinancialInputs,
+  loadManagerCommissionInputs,
 } from "../utils/workflow.js";
 import { parsePage, paginate, pageHref } from "../utils/admin.js";
 
@@ -58,20 +59,25 @@ ownerRouter.get("/analytics", async (req, res) => {
     if (req.user.role === "owner") {
       const ownerIds = await User.find({ role: "owner" }).distinct("_id");
       const managerIds = await User.find({ role: "admin" }).distinct("_id");
-      const [counts, allUsers, ownerSplit, managerLeadCount, financialInputs] = await Promise.all([
+      const [counts, allUsers, ownerSplit, managerLeadCount, financialInputs, ownerCommissionInputs] = await Promise.all([
         getDashboardCounts(Project),
         User.find().select("name email role isActive createdAt").sort({ createdAt: -1 }).lean(),
         Project.aggregate([{ $group: { _id: "$ownerAssignment", count: { $sum: 1 } } }]),
         Project.countDocuments(managerCreatedProjectFilter(managerIds)),
         // Server-side scope: only owner-created completed projects ever enter
-        // the owner's financial payload. Manager lead money is never loaded.
+        // the owner's revenue/editor-cost payload. Manager lead money is never loaded.
         loadFinancialInputs(Project, ownerCreatedProjectFilter(ownerIds)),
+        // Paid confirmed manager commissions are an owner outflow across ALL
+        // owner-created project statuses (matches Manager Commissions / Payment Status).
+        loadManagerCommissionInputs(Project, ownerCreatedProjectFilter(ownerIds)),
       ]);
 
       const directAssign = ownerSplit.find((row) => row._id === "direct")?.count || 0;
       const adminAssign = ownerSplit.find((row) => row._id === "admin")?.count || 0;
       const ownerProjects = directAssign + adminAssign;
       const summary = computeFinancialSummary(financialInputs);
+      const totalManagerCommission = getManagerCommissionBuckets(ownerCommissionInputs).paidAmount;
+      const totalProfit = summary.totalClientAmount - summary.totalEditorAmount - totalManagerCommission;
 
       const userBreakdown = {
         owners: allUsers.filter((u) => u.role === "owner").length,
@@ -92,8 +98,8 @@ ownerRouter.get("/analytics", async (req, res) => {
         adminAssign,
         totalClientAmount: summary.totalClientAmount,
         totalEditorAmount: summary.totalEditorAmount,
-        totalManagerCommission: summary.totalManagerCommission,
-        totalProfit: summary.totalProfit,
+        totalManagerCommission,
+        totalProfit,
         totalPaid: summary.totalPaid,
         formatMoney,
         formatStatus,

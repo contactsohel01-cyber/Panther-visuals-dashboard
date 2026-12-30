@@ -12,6 +12,8 @@ import {
   splitManagerCommissionRows,
   getManagerCommissionBuckets,
 } from "../../utils/managerCommissions.js";
+import { splitOwnerAnalyticsProjects } from "../../utils/analyticsScope.js";
+import { computeFinancialSummary } from "../../utils/workflow.js";
 
 function makeProject(overrides = {}) {
   return {
@@ -296,4 +298,100 @@ test("summary counts all rows but only confirmed amounts contribute money", () =
   assert.equal(split.paid.length, buckets.paid.length);
   assert.equal(split.pendingAmount, 500);
   assert.equal(split.paidAmount, 400);
+});
+
+test("analytics all-status paid commission includes non-completed owner projects and excludes manager leads", () => {
+  const OWNER = "owner-1";
+  const MANAGER = "manager-1";
+  const completedOwner = makeProject({
+    _id: "owner-completed",
+    status: "completed",
+    createdBy: OWNER,
+    payment: { clientAmount: 1000, editorAmount: 300, editor: { status: "pending" } },
+    managerCommission: {
+      manager: "m1",
+      rateType: "fixed",
+      rateValue: 50,
+      amount: 50,
+      amountConfirmed: true,
+      status: "paid",
+      history: [{ recordedAt: new Date("2026-01-01T00:00:00Z"), action: "paid", amount: 50 }],
+    },
+  });
+  const assignedOwner = makeProject({
+    _id: "owner-assigned",
+    status: "assigned",
+    createdBy: OWNER,
+    payment: { clientAmount: 1000, editorAmount: 300, editor: { status: "pending" } },
+    managerCommission: {
+      manager: "m1",
+      rateType: "fixed",
+      rateValue: 100,
+      amount: 100,
+      amountConfirmed: true,
+      status: "paid",
+      history: [{ recordedAt: new Date("2026-02-01T00:00:00Z"), action: "paid", amount: 100 }],
+    },
+  });
+  const pendingOwner = makeProject({
+    _id: "owner-pending",
+    status: "assigned",
+    createdBy: OWNER,
+    managerCommission: {
+      manager: "m1",
+      rateType: "fixed",
+      rateValue: 150,
+      amount: 150,
+      amountConfirmed: true,
+      status: "pending",
+      history: [{ recordedAt: new Date("2026-03-01T00:00:00Z"), action: "recorded", amount: 150 }],
+    },
+  });
+  const unconfirmedOwner = makeProject({
+    _id: "owner-unconfirmed",
+    status: "assigned",
+    createdBy: OWNER,
+    managerCommission: { rateType: "percentage", rateValue: 10, amountConfirmed: false, status: "paid" },
+  });
+  const managerLeadPaid = makeProject({
+    _id: "manager-lead",
+    status: "completed",
+    createdBy: MANAGER,
+    payment: { clientAmount: 88888, editorAmount: 5555, editor: { status: "pending" } },
+    managerCommission: {
+      manager: MANAGER,
+      rateType: "fixed",
+      rateValue: 777,
+      amount: 777,
+      amountConfirmed: true,
+      status: "paid",
+      history: [{ recordedAt: new Date("2026-04-01T00:00:00Z"), action: "paid", amount: 777 }],
+    },
+  });
+
+  const split = splitOwnerAnalyticsProjects(
+    [completedOwner, assignedOwner, pendingOwner, unconfirmedOwner, managerLeadPaid],
+    { ownerIds: [OWNER], managerIds: [MANAGER] },
+  );
+  assert.deepEqual(split.ownerCreated.map((p) => p._id), [
+    "owner-completed",
+    "owner-assigned",
+    "owner-pending",
+    "owner-unconfirmed",
+  ]);
+  assert.deepEqual(split.managerCreated.map((p) => p._id), ["manager-lead"]);
+
+  const ownerBuckets = getManagerCommissionBuckets(split.ownerCreated);
+  assert.equal(ownerBuckets.paidCount, 2);
+  assert.equal(ownerBuckets.paidAmount, 150); // completed 50 + assigned 100; pending/unconfirmed excluded
+  assert.equal(ownerBuckets.pendingAmount, 150);
+
+  const completedSummary = computeFinancialSummary(split.ownerCreated);
+  assert.equal(completedSummary.totalClientAmount, 1000);
+  assert.equal(completedSummary.totalEditorAmount, 300);
+  assert.equal(completedSummary.totalManagerCommission, 50);
+  assert.equal(completedSummary.totalProfit, 650);
+  const analyticsProfit = completedSummary.totalClientAmount - completedSummary.totalEditorAmount - ownerBuckets.paidAmount;
+  assert.equal(analyticsProfit, 550);
+  assert.equal(analyticsProfit, completedSummary.totalProfit - 100);
 });

@@ -1071,12 +1071,12 @@ async function main() {
         });
         assert.equal(payRes.status, 200);
 
-        // Paid commission on a non-completed project must not reduce completed-scope profit or the analytics card.
+        // Paid commission on a non-completed owner-created project now counts in the all-status card.
         const analyticsNonCompleted = await request(ownerCookie, "/admin/analytics");
         assert.equal(analyticsNonCompleted.status, 200);
         assert.ok(
           (await analyticsNonCompleted.text()).includes(
-            `<p class="muted small">Manager Commission</p><h2 style="color:var(--danger)">₹400.00</h2>`,
+            `<p class="muted small">Manager Commission</p><h2 style="color:var(--danger)">₹1000.00</h2>`,
           ),
         );
 
@@ -1149,6 +1149,137 @@ async function main() {
         assert.match(await dashboard.text(), /1 · ₹0\.00 pending/);
       } finally {
         await Project.deleteOne({ _id: projectId });
+      }
+    });
+
+    await check("Analytics Manager Commission includes paid commissions on non-completed owner projects but excludes manager leads", async () => {
+      const parseCards = (html) => {
+        const read = (label) => {
+          const m = html.match(new RegExp(`<p class="muted small">${label}</p><h2[^>]*>₹([0-9.]+)</h2>`));
+          return m ? Number(m[1]) : NaN;
+        };
+        return {
+          revenue: read("Client Revenue"),
+          editorCost: read("Editor Cost"),
+          commission: read("Manager Commission"),
+          profit: read("Total Profit"),
+        };
+      };
+
+      const beforeRes = await request(ownerCookie, "/admin/analytics");
+      assert.equal(beforeRes.status, 200);
+      const beforeHtml = await beforeRes.text();
+      const before = parseCards(beforeHtml);
+      assert.equal(before.profit, before.revenue - before.editorCost - before.commission);
+
+      let ownerAssigned = null;
+      let ownerPending = null;
+      let ownerUnconfirmed = null;
+      let managerLeadPaid = null;
+      try {
+        ownerAssigned = await Project.create({
+          client: { name: "Analytics Scope Client" },
+          projectName: "Analytics Assigned Paid Commission Project",
+          status: "assigned",
+          createdBy: owner._id,
+          manager: managerA._id,
+          ownerAdmin: managerA._id,
+          payment: { amount: 1000, clientAmount: 1000, editorAmount: 200, editor: { status: "pending" } },
+          managerCommission: {
+            manager: managerA._id,
+            rateType: "fixed",
+            rateValue: 100,
+            amount: 100,
+            amountConfirmed: true,
+            status: "pending",
+          },
+        });
+        ownerPending = await Project.create({
+          client: { name: "Analytics Scope Client" },
+          projectName: "Analytics Assigned Pending Commission Project",
+          status: "assigned",
+          createdBy: owner._id,
+          payment: { amount: 1000, clientAmount: 1000, editorAmount: 200, editor: { status: "pending" } },
+          managerCommission: {
+            manager: managerA._id,
+            rateType: "fixed",
+            rateValue: 150,
+            amount: 150,
+            amountConfirmed: true,
+            status: "pending",
+          },
+        });
+        ownerUnconfirmed = await Project.create({
+          client: { name: "Analytics Scope Client" },
+          projectName: "Analytics Assigned Unconfirmed Commission Project",
+          status: "assigned",
+          createdBy: owner._id,
+          payment: { amount: 1000, clientAmount: 1000, editorAmount: 200, editor: { status: "pending" } },
+          managerCommission: {
+            manager: managerA._id,
+            rateType: "percentage",
+            rateValue: 10,
+            amountConfirmed: false,
+          },
+        });
+        managerLeadPaid = await Project.create({
+          client: { name: "Manager Lead Secret Client" },
+          projectName: "Analytics Manager Lead Paid Project",
+          status: "completed",
+          createdBy: managerB._id,
+          payment: { amount: 88888, clientAmount: 88888, editorAmount: 5555, editor: { status: "pending" } },
+          managerCommission: {
+            manager: managerB._id,
+            rateType: "fixed",
+            rateValue: 777,
+            amount: 777,
+            amountConfirmed: true,
+            status: "paid",
+          },
+        });
+
+        // Before paying: pending/unconfirmed commissions and manager leads do not change the card.
+        const prePayRes = await request(ownerCookie, "/admin/analytics");
+        assert.equal(prePayRes.status, 200);
+        const prePay = parseCards(await prePayRes.text());
+        assert.equal(prePay.revenue, before.revenue);
+        assert.equal(prePay.editorCost, before.editorCost);
+        assert.equal(prePay.commission, before.commission);
+        assert.equal(prePay.profit, before.profit);
+
+        // Paying the commission on an assigned (non-completed) owner-created project
+        // immediately reflects in Analytics without changing Revenue/Editor Cost.
+        const payRes = await request(ownerCookie, `/admin/projects/${ownerAssigned._id}/commission/paid`, {
+          method: "POST",
+          accept: "application/json",
+        });
+        assert.equal(payRes.status, 200);
+        const paidDoc = await Project.findById(ownerAssigned._id);
+        assert.equal(paidDoc.managerCommission.status, "paid");
+        assert.equal(paidDoc.status, "assigned");
+
+        const afterRes = await request(ownerCookie, "/admin/analytics");
+        assert.equal(afterRes.status, 200);
+        const afterHtml = await afterRes.text();
+        const after = parseCards(afterHtml);
+        assert.equal(after.revenue, before.revenue);
+        assert.equal(after.editorCost, before.editorCost);
+        assert.equal(after.commission, before.commission + 100);
+        assert.equal(after.profit, before.profit - 100);
+        assert.equal(after.profit, after.revenue - after.editorCost - after.commission);
+        assert.ok(
+          afterHtml.includes("Manager Commission: paid confirmed commissions on owner-created projects (all statuses)."),
+        );
+
+        // Manager-created project money/commission is never exposed in owner analytics.
+        for (const forbidden of ["₹88888.00", "₹5555.00", "₹777.00", "₹82556.00"]) {
+          assert.equal(afterHtml.includes(forbidden), false, `owner analytics leaked ${forbidden}`);
+        }
+        assert.equal(afterHtml.includes("Paid to Managers"), false);
+        assert.match(afterHtml, /Manager Lead Projects/);
+      } finally {
+        const ids = [ownerAssigned?._id, ownerPending?._id, ownerUnconfirmed?._id, managerLeadPaid?._id].filter(Boolean);
+        if (ids.length) await Project.deleteMany({ _id: { $in: ids } });
       }
     });
 
