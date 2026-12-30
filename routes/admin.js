@@ -19,7 +19,7 @@ import {
 } from "../utils/financials.js";
 import {
   CONFIGURED_COMMISSION_MATCH,
-  getManagerCommissionSummary,
+  getManagerCommissionBuckets,
 } from "../utils/managerCommissions.js";
 
 export const adminRouter = express.Router();
@@ -79,7 +79,7 @@ adminRouter.get("/", async (req, res) => {
     : null;
 
   const managerCommissionSummary = req.user.role === "owner"
-    ? getManagerCommissionSummary(configuredCommissionProjects)
+    ? getManagerCommissionBuckets(configuredCommissionProjects)
     : null;
 
   const workflowProjects = allProjects.map((p) => ({

@@ -303,8 +303,22 @@ test.describe("Owner Dashboard command centre", () => {
     expect(page.url()).toContain("filter=overdue");
   });
 
-  test("Manager Commissions card opens the commissions page with search and status filters", async ({ page }) => {
+  test("Manager Commissions card syncs payment status and commissions page through Pay", async ({ page }) => {
     await login(page, OWNER);
+    const card = page.locator("article.admin-metric", { has: page.locator("p", { hasText: "Manager Commissions" }) });
+    const cardPendingCount = async () => {
+      const text = (await card.locator("h2").innerText()).trim();
+      if (/^0 pending/i.test(text)) return 0;
+      const match = text.match(/^(\d+)\s*·/);
+      expect(match, `unexpected Manager Commissions card value: ${text}`).toBeTruthy();
+      return Number(match[1]);
+    };
+
+    await openDashboard(page);
+    await expect(card).toBeVisible();
+    await expect(card.locator('a.admin-metric__link[href="/admin/payment-status?list=jrAdminPending&page=1"]')).toBeVisible();
+    const baselinePending = await cardPendingCount();
+
     await page.goto("/admin/projects/new");
     await page.waitForLoadState("networkidle");
     const managerValue = await page
@@ -313,89 +327,142 @@ test.describe("Owner Dashboard command centre", () => {
       .getAttribute("value");
     expect(managerValue).toBeTruthy();
 
-    const created = await page.evaluate(async (managerId) => {
-      const res = await fetch("/admin/projects", {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          clientName: "Test Client Inc",
-          projectName: "ZZZ Commission Card Project",
-          projectFilesLink: "https://drive.google.com/commission-card",
-          priority: "medium",
-          supervisor: managerId,
-          commissionRateType: "fixed",
-          commissionRateValue: "1250",
-          clientAmount: "5000",
-        }).toString(),
-      });
-      const html = await res.text();
-      const match = res.url.match(/\/admin\/projects\/([a-f0-9]{24})/) || html.match(/\/admin\/projects\/([a-f0-9]{24})/);
-      return { status: res.status, id: match ? match[1] : null };
-    }, managerValue);
-    expect(created.status).toBe(200);
-    expect(created.id).toBeTruthy();
-    const projectId = created.id;
-
-    try {
-      await openDashboard(page);
-      const card = page.locator("article.admin-metric", { has: page.locator("p", { hasText: "Manager Commissions" }) });
-      await expect(card).toBeVisible();
-      await expect(card.locator("h2")).toContainText("pending");
-      await expect(card.locator('a.admin-metric__link[href="/admin/manager-commissions"]')).toBeVisible();
-      await card.locator('a.admin-metric__link[href="/admin/manager-commissions"]').click();
-      await page.waitForLoadState("networkidle");
-      expect(new URL(page.url()).pathname).toBe("/admin/manager-commissions");
-      await expect(page.getByRole("heading", { name: "Manager Commissions", level: 1 })).toBeVisible();
-
-      const outerRows = page.locator(".admin-panel .overflow-auto > table.table > tbody > tr");
-      const row = outerRows.filter({ hasText: "ZZZ Commission Card Project" }).first();
-      await expect(row).toBeVisible();
-      await expect(row).toContainText("Test Admin");
-      await expect(row).toContainText("Fixed");
-      await expect(row).toContainText("₹1250.00");
-      await expect(row).toContainText("pending");
-
-      await page.fill('input[name="q"]', "ZZZ Commission Card Project");
-      await page.locator('.admin-filter-bar button[type="submit"]').click();
-      await page.waitForLoadState("networkidle");
-      expect(page.url()).toContain("q=ZZZ");
-      await expect(outerRows).toHaveCount(1);
-      await expect(outerRows.first()).toContainText("ZZZ Commission Card Project");
-
-      await page.goto("/admin/manager-commissions");
-      await page.waitForLoadState("networkidle");
-      await page.selectOption('select[name="status"]', "paid");
-      await page.locator('.admin-filter-bar button[type="submit"]').click();
-      await page.waitForLoadState("networkidle");
-      expect(page.url()).toContain("status=paid");
-      await expect(outerRows.filter({ hasText: "ZZZ Commission Card Project" })).toHaveCount(0);
-      await expect(page.getByText("No manager commissions match your filters")).toBeVisible();
-
-      await page.goto("/admin/manager-commissions");
-      await page.waitForLoadState("networkidle");
-      await page.selectOption('select[name="status"]', "pending");
-      await page.locator('.admin-filter-bar button[type="submit"]').click();
-      await page.waitForLoadState("networkidle");
-      expect(page.url()).toContain("status=pending");
-      await expect(outerRows.filter({ hasText: "ZZZ Commission Card Project" }).first()).toBeVisible();
-
-      const paidStatus = await page.evaluate(async (id) => {
-        const res = await fetch(`/admin/projects/${id}/commission/paid`, {
+    const createFixture = async (projectName, rateValue) => {
+      const created = await page.evaluate(async ({ managerId, name, value }) => {
+        const res = await fetch("/admin/projects", {
           method: "POST",
-          headers: { accept: "application/json" },
+          headers: { "content-type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({
+            clientName: "Test Client Inc",
+            projectName: name,
+            projectFilesLink: "https://drive.google.com/commission-sync",
+            priority: "medium",
+            supervisor: managerId,
+            commissionRateType: "fixed",
+            commissionRateValue: value,
+            clientAmount: "5000",
+          }).toString(),
         });
-        return res.status;
-      }, projectId);
-      expect(paidStatus).toBe(200);
+        const html = await res.text();
+        const match = res.url.match(/\/admin\/projects\/([a-f0-9]{24})/) || html.match(/\/admin\/projects\/([a-f0-9]{24})/);
+        return { status: res.status, id: match ? match[1] : null };
+      }, { managerId: managerValue, name: projectName, value: rateValue });
+      expect(created.status).toBe(200);
+      expect(created.id).toBeTruthy();
+      return created.id;
+    };
+
+    let projectA = null;
+    let projectB = null;
+    try {
+      projectA = await createFixture("ZZZ Commission Sync Project", "1300");
+
+      await openDashboard(page);
+      const afterCreate = await cardPendingCount();
+      expect(afterCreate).toBe(baselinePending + 1);
+      if (baselinePending === 0) expect(afterCreate).toBe(1);
+      await expect(card.locator("h2")).toContainText("₹1300.00 pending");
+
+      await Promise.all([
+        page.waitForURL(/\/admin\/payment-status\?list=jrAdminPending&page=1/),
+        card.locator('a.admin-metric__link[href="/admin/payment-status?list=jrAdminPending&page=1"]').click(),
+      ]);
+      await page.waitForLoadState("networkidle");
+      expect(new URL(page.url()).pathname).toBe("/admin/payment-status");
+      expect(page.url()).toContain("list=jrAdminPending");
+      await expect(page.locator(".editor-tab.is-active")).toContainText("Manager — Pending");
+
+      const pendingRow = page.locator("table.table tbody tr", { hasText: "ZZZ Commission Sync Project" }).first();
+      await expect(pendingRow).toBeVisible();
+      await expect(pendingRow).toContainText("Test Admin");
+      await expect(pendingRow).toContainText("₹1300.00");
+      await expect(pendingRow).toContainText("Pending");
+      await expect(pendingRow.locator(".js-pay-project")).toBeVisible();
+
+      await page.goto("/admin/manager-commissions?q=ZZZ+Commission+Sync+Project");
+      await page.waitForLoadState("networkidle");
+      const outerRows = page.locator(".admin-panel .overflow-auto > table.table > tbody > tr");
+      const commissionRow = outerRows.filter({ hasText: "ZZZ Commission Sync Project" }).first();
+      await expect(commissionRow).toBeVisible();
+      await expect(commissionRow).toContainText("Test Admin");
+      await expect(commissionRow).toContainText("Fixed");
+      await expect(commissionRow).toContainText("₹1300.00");
+      await expect(commissionRow).toContainText("pending");
+      await expect(commissionRow.locator(".js-pay-project")).toBeVisible();
+
       await page.goto("/admin/manager-commissions?status=paid");
       await page.waitForLoadState("networkidle");
-      const paidRow = outerRows.filter({ hasText: "ZZZ Commission Card Project" }).first();
-      await expect(paidRow).toBeVisible();
-      await expect(paidRow).toContainText("paid");
+      await expect(outerRows.filter({ hasText: "ZZZ Commission Sync Project" })).toHaveCount(0);
+      await expect(page.getByText("No manager commissions match your filters")).toBeVisible();
+
+      await page.goto("/admin/manager-commissions?status=pending");
+      await page.waitForLoadState("networkidle");
+      await expect(outerRows.filter({ hasText: "ZZZ Commission Sync Project" }).first()).toBeVisible();
+
+      // Pay from the Payment Status Manager — Pending tab via /commission/paid.
+      await page.goto("/admin/payment-status?list=jrAdminPending&page=1");
+      await page.waitForLoadState("networkidle");
+      const payRow = page.locator("table.table tbody tr", { hasText: "ZZZ Commission Sync Project" }).first();
+      page.once("dialog", (dialog) => dialog.accept());
+      await Promise.all([
+        page.waitForNavigation({ waitUntil: "networkidle" }),
+        payRow.locator(".js-pay-project").click(),
+      ]);
+      await expect(page.locator("table.table tbody tr", { hasText: "ZZZ Commission Sync Project" })).toHaveCount(0);
+
+      await page.goto("/admin/payment-status?list=jrAdminPaid&page=1");
+      await page.waitForLoadState("networkidle");
+      await expect(page.locator(".editor-tab.is-active")).toContainText("Manager — Paid");
+      const paidStatusRow = page.locator("table.table tbody tr", { hasText: "ZZZ Commission Sync Project" }).first();
+      await expect(paidStatusRow).toBeVisible();
+      await expect(paidStatusRow).toContainText("Paid");
+
+      await page.goto("/admin/manager-commissions?status=paid");
+      await page.waitForLoadState("networkidle");
+      const paidCommissionRow = page
+        .locator(".admin-panel .overflow-auto > table.table > tbody > tr", { hasText: "ZZZ Commission Sync Project" })
+        .first();
+      await expect(paidCommissionRow).toBeVisible();
+      await expect(paidCommissionRow).toContainText("paid");
+
+      await openDashboard(page);
+      expect(await cardPendingCount()).toBe(baselinePending);
+
+      // Pay from the Manager Commissions page via /commission/paid too.
+      projectB = await createFixture("ZZZ Commission Page Pay Project", "1450");
+      await page.goto("/admin/manager-commissions?q=ZZZ+Commission+Page+Pay+Project");
+      await page.waitForLoadState("networkidle");
+      const pageRow = page
+        .locator(".admin-panel .overflow-auto > table.table > tbody > tr", { hasText: "ZZZ Commission Page Pay Project" })
+        .first();
+      await expect(pageRow).toContainText("pending");
+      page.once("dialog", (dialog) => dialog.accept());
+      await Promise.all([
+        page.waitForNavigation({ waitUntil: "networkidle" }),
+        pageRow.locator(".js-pay-project").click(),
+      ]);
+      const paidOnPage = page
+        .locator(".admin-panel .overflow-auto > table.table > tbody > tr", { hasText: "ZZZ Commission Page Pay Project" })
+        .first();
+      await expect(paidOnPage).toBeVisible();
+      await expect(paidOnPage).toContainText("paid");
+
+      await page.goto("/admin/manager-commissions?q=ZZZ+Commission+Page+Pay+Project&status=paid");
+      await page.waitForLoadState("networkidle");
+      const paidPageRow = page
+        .locator(".admin-panel .overflow-auto > table.table > tbody > tr", { hasText: "ZZZ Commission Page Pay Project" })
+        .first();
+      await expect(paidPageRow).toBeVisible();
+      await expect(paidPageRow).toContainText("paid");
+
+      await openDashboard(page);
+      expect(await cardPendingCount()).toBe(baselinePending);
     } finally {
-      await page.evaluate(async (id) => {
-        await fetch(`/admin/projects/${id}/delete`, { method: "POST" });
-      }, projectId);
+      await page.evaluate(async (ids) => {
+        for (const id of ids) {
+          if (id) await fetch(`/admin/projects/${id}/delete`, { method: "POST" });
+        }
+      }, [projectA, projectB]);
     }
   });
 

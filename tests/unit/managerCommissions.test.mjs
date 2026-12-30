@@ -9,6 +9,8 @@ import {
   getManagerFilterOptions,
   summarizeManagerCommissionRows,
   getManagerCommissionSummary,
+  splitManagerCommissionRows,
+  getManagerCommissionBuckets,
 } from "../../utils/managerCommissions.js";
 
 function makeProject(overrides = {}) {
@@ -274,9 +276,24 @@ test("summary counts all rows but only confirmed amounts contribute money", () =
     totalCommissions: 3,
     pendingAmount: 500,
     paidAmount: 400,
-    pendingCount: 1,
+    pendingCount: 2,
     paidCount: 1,
     unconfirmedCount: 1,
   });
   assert.deepEqual(getManagerCommissionSummary(projects), summarizeManagerCommissionRows(rows));
+
+  const buckets = getManagerCommissionBuckets(projects);
+  assert.equal(buckets.pendingCount, 2);
+  assert.equal(buckets.paidCount, 1);
+  assert.equal(buckets.pendingAmount, 500);
+  assert.equal(buckets.paidAmount, 400);
+  assert.equal(buckets.unconfirmedCount, 1);
+  assert.deepEqual(buckets.pending.map((row) => row.projectId).sort(), ["a", "c"]);
+  assert.deepEqual(buckets.paid.map((row) => row.projectId), ["b"]);
+
+  const split = splitManagerCommissionRows(rows);
+  assert.equal(split.pending.length, buckets.pending.length);
+  assert.equal(split.paid.length, buckets.paid.length);
+  assert.equal(split.pendingAmount, 500);
+  assert.equal(split.paidAmount, 400);
 });

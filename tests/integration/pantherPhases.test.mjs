@@ -853,6 +853,128 @@ async function main() {
       assert.equal(ownerDashboard.commissions.totalPending, 0);
     });
 
+    await check("Manager commission appears in payment status/dashboard/commissions page and paying syncs all three", async () => {
+      const createRes = await request(ownerCookie, "/admin/projects", {
+        method: "POST",
+        form: {
+          clientMode: "existing",
+          clientId: String(client._id),
+          clientName: client.name,
+          projectName: "Sync Fixed Commission Project",
+          type: "Short",
+          projectFilesLink: "https://drive.google.com/files",
+          supervisor: String(managerA._id),
+          commissionRateType: "fixed",
+          commissionRateValue: "600",
+          clientAmount: "2000",
+        },
+      });
+      assert.equal(createRes.status, 302);
+      const location = createRes.headers.get("location");
+      assert.match(location, /^\/admin\/projects\/[a-f0-9]{24}$/);
+      const projectId = location.split("/").pop();
+      assert.equal((await Project.findById(projectId)).status, "pending_assignment");
+
+      try {
+        const pendingPage = await request(ownerCookie, "/admin/payment-status?list=jrAdminPending");
+        assert.equal(pendingPage.status, 200);
+        const pendingHtml = await pendingPage.text();
+        assert.match(pendingHtml, /class="editor-tab is-active"[^>]*>Manager — Pending/);
+        assert.match(pendingHtml, /Sync Fixed Commission Project/);
+        assert.match(pendingHtml, /₹600\.00/);
+        assert.match(pendingHtml, /Pending Manager Payments/);
+
+        const commissionsPage = await request(ownerCookie, "/admin/manager-commissions");
+        assert.equal(commissionsPage.status, 200);
+        const commissionsHtml = await commissionsPage.text();
+        assert.match(commissionsHtml, /Sync Fixed Commission Project/);
+        assert.match(commissionsHtml, /₹600\.00/);
+        assert.match(commissionsHtml, /tag--pending/);
+
+        const dashboardBefore = await request(ownerCookie, "/admin");
+        assert.equal(dashboardBefore.status, 200);
+        const dashboardBeforeHtml = await dashboardBefore.text();
+        assert.match(dashboardBeforeHtml, /Manager Commissions/);
+        assert.match(dashboardBeforeHtml, /1 · ₹600\.00 pending/);
+
+        const payRes = await request(ownerCookie, `/admin/projects/${projectId}/commission/paid`, {
+          method: "POST",
+          accept: "application/json",
+        });
+        assert.equal(payRes.status, 200);
+
+        const paidPage = await request(ownerCookie, "/admin/payment-status?list=jrAdminPaid");
+        assert.equal(paidPage.status, 200);
+        const paidHtml = await paidPage.text();
+        assert.match(paidHtml, /class="editor-tab is-active"[^>]*>Manager — Paid/);
+        assert.match(paidHtml, /Sync Fixed Commission Project/);
+        assert.match(paidHtml, /tag--ok/);
+
+        const pendingAfter = await request(ownerCookie, "/admin/payment-status?list=jrAdminPending");
+        assert.equal(pendingAfter.status, 200);
+        const pendingAfterHtml = await pendingAfter.text();
+        assert.equal(pendingAfterHtml.includes("Sync Fixed Commission Project"), false);
+
+        const commissionsAfter = await request(ownerCookie, "/admin/manager-commissions");
+        assert.equal(commissionsAfter.status, 200);
+        const commissionsAfterHtml = await commissionsAfter.text();
+        assert.match(commissionsAfterHtml, /Sync Fixed Commission Project/);
+        assert.match(commissionsAfterHtml, /tag--ok/);
+        assert.match(commissionsAfterHtml, /paid/);
+
+        const dashboardAfter = await request(ownerCookie, "/admin");
+        assert.equal(dashboardAfter.status, 200);
+        const dashboardAfterHtml = await dashboardAfter.text();
+        assert.match(dashboardAfterHtml, /0 pending/);
+      } finally {
+        await Project.deleteOne({ _id: projectId });
+      }
+    });
+
+    await check("Unconfirmed manager commission appears pending with pending calculation and cannot be paid", async () => {
+      const createRes = await request(ownerCookie, "/admin/projects", {
+        method: "POST",
+        form: {
+          clientMode: "existing",
+          clientId: String(client._id),
+          clientName: client.name,
+          projectName: "Sync Unconfirmed Commission Project",
+          type: "Short",
+          projectFilesLink: "https://drive.google.com/files",
+          supervisor: String(managerB._id),
+          commissionRateType: "percentage",
+          commissionRateValue: "10",
+          clientAmount: "2000",
+        },
+      });
+      assert.equal(createRes.status, 302);
+      const projectId = createRes.headers.get("location").split("/").pop();
+
+      try {
+        const pendingPage = await request(ownerCookie, "/admin/payment-status?list=jrAdminPending");
+        assert.equal(pendingPage.status, 200);
+        const html = await pendingPage.text();
+        assert.match(html, /Sync Unconfirmed Commission Project/);
+        assert.match(html, /Pending calculation/);
+        assert.match(html, /Confirm the commission amount first/);
+
+        const payRes = await request(ownerCookie, `/admin/projects/${projectId}/commission/paid`, {
+          method: "POST",
+          accept: "application/json",
+        });
+        assert.equal(payRes.status, 400);
+        const doc = await Project.findById(projectId);
+        assert.equal(doc.managerCommission.status, "pending");
+        assert.equal(doc.managerCommission.amountConfirmed, false);
+
+        const dashboard = await request(ownerCookie, "/admin");
+        assert.equal(dashboard.status, 200);
+        assert.match(await dashboard.text(), /1 · ₹0\.00 pending/);
+      } finally {
+        await Project.deleteOne({ _id: projectId });
+      }
+    });
+
     await check("Admin/Manager cannot access the global financial dashboard", async () => {
       const res = await request(adminACookie, "/admin/financial-dashboard", { accept: "application/json" });
       assert.equal(res.status, 403);

@@ -17,6 +17,7 @@ import {
   CONFIGURED_COMMISSION_MATCH,
   buildManagerCommissionRows,
   filterManagerCommissionRows,
+  getManagerCommissionBuckets,
   getManagerFilterOptions,
   summarizeManagerCommissionRows,
 } from "../utils/managerCommissions.js";
@@ -92,24 +93,61 @@ ownerRouter.get("/analytics", async (req, res) => {
 
 ownerRouter.get("/payment-status", async (req, res) => {
   try {
-    const projects = await Project.find({ status: "completed" })
-      .populate("assignedEditor", "name email")
-      .populate("ownerAdmin", "name email")
-      .populate("clientRef", "name")
-      .sort({ completedAt: -1 })
-      .lean();
+    const [projects, commissionProjects] = await Promise.all([
+      Project.find({ status: "completed" })
+        .populate("assignedEditor", "name email")
+        .populate("ownerAdmin", "name email")
+        .populate("clientRef", "name")
+        .sort({ completedAt: -1 })
+        .lean(),
+      Project.find(CONFIGURED_COMMISSION_MATCH)
+        .select("projectName client clientRef assignedEditor manager ownerAdmin managerCommission status receivedDate completedAt createdAt")
+        .populate("assignedEditor", "name email")
+        .populate("manager", "name email")
+        .populate("ownerAdmin", "name email")
+        .populate("clientRef", "name")
+        .populate("managerCommission.manager", "name email")
+        .lean(),
+    ]);
 
-    const jrAdminPayments = projects.filter((p) => p.ownerAssignment === "admin");
-    // Editor payout rows cover every other completed project (direct, standard
-    // and unattributed): the Owner may pay any of them — with an explicit
-    // override note when a Manager is responsible — and each row's Pay button
-    // stays individually gated by evaluateEditorPaymentPermission.
+    // Editor payout rows cover completed projects not assigned via a Manager
+    // (direct, standard and unattributed); the Owner may pay any of them — with
+    // an explicit override note when a Manager is responsible — and each row's
+    // Pay button stays individually gated by evaluateEditorPaymentPermission.
     const editorPayments = projects.filter((p) => p.ownerAssignment !== "admin");
-
-    const jrAdminPending = jrAdminPayments.filter((p) => !isPayoutPaid(p, "admin"));
-    const jrAdminPaid = jrAdminPayments.filter((p) => isPayoutPaid(p, "admin"));
     const editorPending = editorPayments.filter((p) => !isPayoutPaid(p, "editor"));
     const editorPaid = editorPayments.filter((p) => isPayoutPaid(p, "editor"));
+
+    // Manager tabs are driven by configured manager commissions (regardless of
+    // Project.status) using the same canonical buckets as the dashboard card
+    // and Manager Commissions page.
+    const managerBuckets = getManagerCommissionBuckets(commissionProjects);
+    const commissionProjectById = new Map(commissionProjects.map((p) => [String(p._id), p]));
+
+    function fmtManagerCommission(row) {
+      const project = commissionProjectById.get(row.projectId) || {};
+      const received = project.receivedDate || project.createdAt;
+      const paid = row.confirmed && row.status === "paid";
+      return {
+        _id: project._id || row.projectId,
+        projectName: row.projectName,
+        clientName: row.clientName,
+        managerId: row.managerId,
+        managerName: row.managerName,
+        receivedDate: received ? new Date(received).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }) : "—",
+        completedDate: project.completedAt ? new Date(project.completedAt).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }) : "—",
+        commissionAmount: row.confirmed ? row.amount : null,
+        amountLabel: row.confirmed ? formatMoney(row.amount) : "Pending calculation",
+        adminPaymentStatus: paid ? "Paid" : row.confirmed ? "Pending" : "Pending calculation",
+        adminPaymentBadge: paid ? "ok" : row.confirmed ? "pending" : "muted",
+        isConfirmedCommission: row.confirmed,
+        canPayCommission: req.user.role === "owner" && row.status === "pending",
+        payCommissionUrl: `/admin/projects/${row.projectId}/commission/paid`,
+      };
+    }
+
+    const jrAdminPending = managerBuckets.pending.map(fmtManagerCommission);
+    const jrAdminPaid = managerBuckets.paid.map(fmtManagerCommission);
 
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -118,7 +156,9 @@ ownerRouter.get("/payment-status", async (req, res) => {
              (isPayoutPaid(p, "editor") && p.payment?.editor?.paidAt && new Date(p.payment.editor.paidAt) >= startOfMonth)
     ).length;
 
-    const outstandingAmount = [...jrAdminPending, ...editorPending].reduce(
+    const pendingJrAdminCount = managerBuckets.pendingCount;
+    const pendingJrAdminAmount = managerBuckets.pendingAmount;
+    const outstandingAmount = pendingJrAdminAmount + editorPending.reduce(
       (sum, p) => sum + getEditorAmount(p), 0
     );
 
@@ -153,16 +193,19 @@ ownerRouter.get("/payment-status", async (req, res) => {
     const requestedList = lists.find((entry) => entry.key === req.query.list);
     const activeList = requestedList || lists.find((entry) => entry.rows.length > 0) || lists[0];
     const pager = paginate(activeList.rows.length, parsePage(req.query.page));
+    const isManagerList = activeList.key.indexOf("jrAdmin") === 0;
+    const rowFormatter = isManagerList ? (row) => row : fmt;
 
     res.render("admin/payment-status", {
       pageTitle: "Payment Status",
       activeSection: "payment-status",
       lists: lists.map(({ rows, ...entry }) => ({ ...entry, count: rows.length })),
       activeList: { key: activeList.key, label: activeList.label, assignee: activeList.assignee },
-      rows: activeList.rows.slice(pager.skip, pager.skip + pager.pageSize).map(fmt),
+      rows: activeList.rows.slice(pager.skip, pager.skip + pager.pageSize).map(rowFormatter),
       listHref: (key, page = 1) => pageHref("/admin/payment-status", { list: key }, page),
       pagination: { ...pager, hrefFor: (page) => pageHref("/admin/payment-status", { list: activeList.key }, page) },
-      pendingJrAdminCount: jrAdminPending.length,
+      pendingJrAdminCount,
+      pendingJrAdminAmount,
       pendingEditorCount: editorPending.length,
       paidThisMonth,
       outstandingAmount,

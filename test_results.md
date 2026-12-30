@@ -417,3 +417,13 @@ Added configured-commission listing helpers (`utils/managerCommissions.js`) usin
 | `node --test tests/unit/*.test.mjs` | PASS — exit 0, 74/74 |
 | `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 54/54 |
 | `node tests/run-e2e.mjs panther-phases workflow filters owner-dashboard owner-dashboard-click owner-theme` | PASS — exit 0, 129 passed |
+
+## Manager Commissions card redirects to Payment Status Manager — Pending — 2026-12-30
+
+Dashboard 9th card now links to `/admin/payment-status?list=jrAdminPending&page=1` (sidebar still links `/admin/manager-commissions`). Manager Payment Status tabs now use canonical managerCommission buckets from `utils/managerCommissions.js` (configured commissions regardless of project status; pending incl. unconfirmed with confirmed-only amounts; paid confirmed) and Pay posts to existing `/commission/paid`; unconfirmed rows show "Pending calculation" + disabled Pay. Manager Commissions page gained Pay actions and shared summary buckets; `payment-actions.js` sends `Accept: application/json`. Editor tabs and `/payment-done/admin` untouched. Tests updated/added for sync across card, Payment Status, Manager Commissions page, unconfirmed rejection, and Pay from both pages.
+
+| Command | Result |
+| --- | --- |
+| `node --test tests/unit/*.test.mjs` | PASS — exit 0, 74/74 |
+| `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 56/56 |
+| `node tests/run-e2e.mjs panther-phases workflow filters owner-dashboard owner-dashboard-click owner-theme` | PASS — exit 0, 129 passed |

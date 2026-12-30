@@ -138,36 +138,39 @@ export function getManagerFilterOptions(rows) {
   return Array.from(seen.values()).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export function summarizeManagerCommissionRows(rows) {
+export function splitManagerCommissionRows(rows) {
   const list = rows || [];
-  let pendingAmount = 0;
-  let paidAmount = 0;
-  let pendingCount = 0;
-  let paidCount = 0;
-  let unconfirmedCount = 0;
-
-  for (const row of list) {
-    if (!row.confirmed) {
-      unconfirmedCount += 1;
-      continue;
-    }
-    const amount = Number.isFinite(Number(row.amount)) ? Number(row.amount) : 0;
-    if (row.status === "paid") {
-      paidCount += 1;
-      paidAmount += amount;
-    } else {
-      pendingCount += 1;
-      pendingAmount += amount;
-    }
-  }
-
+  const pending = list.filter((row) => row.status !== "paid");
+  const paid = list.filter((row) => row.status === "paid");
+  const amountOf = (row) => {
+    if (!row.confirmed) return 0;
+    return Number.isFinite(Number(row.amount)) ? Number(row.amount) : 0;
+  };
   return {
-    totalCommissions: list.length,
-    pendingAmount,
-    paidAmount,
-    pendingCount,
-    paidCount,
-    unconfirmedCount,
+    rows: list,
+    pending,
+    paid,
+    pendingCount: pending.length,
+    paidCount: paid.length,
+    pendingAmount: pending.reduce((sum, row) => sum + amountOf(row), 0),
+    paidAmount: paid.reduce((sum, row) => sum + amountOf(row), 0),
+    unconfirmedCount: list.filter((row) => !row.confirmed).length,
+  };
+}
+
+export function getManagerCommissionBuckets(projects) {
+  return splitManagerCommissionRows(buildManagerCommissionRows(projects));
+}
+
+export function summarizeManagerCommissionRows(rows) {
+  const buckets = splitManagerCommissionRows(rows);
+  return {
+    totalCommissions: buckets.rows.length,
+    pendingAmount: buckets.pendingAmount,
+    paidAmount: buckets.paidAmount,
+    pendingCount: buckets.pendingCount,
+    paidCount: buckets.paidCount,
+    unconfirmedCount: buckets.unconfirmedCount,
   };
 }
 

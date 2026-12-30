@@ -37,6 +37,7 @@ test.describe("Owner theme toggle", () => {
     expect(await theme(page)).toBe("light");
     const toggle = page.locator("[data-owner-theme-toggle]");
     await expect(toggle).toBeVisible();
+    await expect(page.locator('.admin-metric__link[href="/admin/payment-status?list=jrAdminPending&page=1"]')).toBeVisible();
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
     await expect(toggle).toHaveAttribute("aria-label", "Switch to dark mode");
     expect(await storedTheme(page)).toBeNull();
@@ -265,7 +266,7 @@ test.describe("Owner theme toggle", () => {
     await page.locator("[data-owner-theme-toggle]").click();
     await expect.poll(() => theme(page), { timeout: 5000 }).toBe("dark");
     await page.waitForTimeout(2300);
-    await expect(page.locator('.admin-metric__link[href="/admin/manager-commissions"]')).toBeVisible();
+    await expect(page.locator('.admin-metric__link[href="/admin/payment-status?list=jrAdminPending&page=1"]')).toBeVisible();
     for (const [route, tag] of [
       ["/admin/workspace?tab=my", "workspace"],
       ["/admin/projects", "projects"],

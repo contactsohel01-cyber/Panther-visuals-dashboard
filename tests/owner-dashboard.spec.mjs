@@ -73,7 +73,7 @@ test.describe("Owner Dashboard reference layout", () => {
     for (const href of ["/admin/managers", "/admin/financial-dashboard", "/admin/payment-status", "/admin/manager-commissions", "/admin/analytics"]) {
       await expect(page.locator(`.admin-sidebar__link[href="${href}"]`)).toHaveCount(1);
     }
-    await expect(page.locator('.admin-metric__link[href="/admin/manager-commissions"]')).toBeVisible();
+    await expect(page.locator('.admin-metric__link[href="/admin/payment-status?list=jrAdminPending&page=1"]')).toBeVisible();
     expect(consoleErrors).toEqual([]);
     expect(failed).toEqual([]);
   });
