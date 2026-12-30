@@ -30,6 +30,7 @@ import {
   getDashboardCounts,
   updateEditorAvailability,
   getEditorAmount,
+  getProfit,
   setEditorAmount,
   markPayoutPaid,
   isPayoutPaid,
@@ -458,9 +459,7 @@ workflowRouter.get(
 
     const allowedTransitions = getAllowedTransitions(project.status);
 
-    const clientAmount = project.payment?.clientAmount || project.payment?.amount || 0;
-    const editorAmount = getEditorAmount(project);
-    const profit = clientAmount - editorAmount;
+    const profit = getProfit(project);
 
     res.render("admin/projects/show", {
       pageTitle: `${project.projectName} - Project Details`,

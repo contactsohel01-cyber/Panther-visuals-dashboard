@@ -466,6 +466,100 @@ test.describe("Owner Dashboard command centre", () => {
     }
   });
 
+  test("Analytics Manager Commission card reduces Total Profit by paid commission on completed projects", async ({ page }) => {
+    await login(page, OWNER);
+    const analyticsValue = async (label) => {
+      const card = page.locator("article.admin-metric", { has: page.locator("p", { hasText: label }) }).first();
+      await expect(card).toBeVisible();
+      const text = (await card.locator("h2").innerText()).trim();
+      return Number(text.replace(/[^0-9.-]/g, ""));
+    };
+
+    await page.goto("/admin/analytics");
+    await page.waitForLoadState("networkidle");
+    const baseRevenue = await analyticsValue("Client Revenue");
+    const baseEditorCost = await analyticsValue("Editor Cost");
+    const baseManagerCommission = await analyticsValue("Manager Commission");
+    const baseProfit = await analyticsValue("Total Profit");
+    expect(baseProfit).toBeCloseTo(baseRevenue - baseEditorCost - baseManagerCommission, 2);
+
+    await page.goto("/admin/projects/new");
+    await page.waitForLoadState("networkidle");
+    const managerValue = await page
+      .locator("#supervisor option")
+      .filter({ hasText: "Test Admin" })
+      .getAttribute("value");
+    const editorValue = await page
+      .locator("#assignedEditor option")
+      .filter({ hasText: "Test Editor" })
+      .getAttribute("value");
+    expect(managerValue).toBeTruthy();
+    expect(editorValue).toBeTruthy();
+
+    const created = await page.evaluate(async ({ managerId, editorId }) => {
+      const res = await fetch("/admin/projects", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          clientName: "Test Client Inc",
+          projectName: "ZZZ Analytics Profit Project",
+          projectFilesLink: "https://drive.google.com/analytics-profit",
+          priority: "medium",
+          supervisor: managerId,
+          commissionRateType: "fixed",
+          commissionRateValue: "600",
+          assignedEditor: editorId,
+          editorAmount: "1500",
+          clientAmount: "5000",
+        }).toString(),
+      });
+      const html = await res.text();
+      const match = res.url.match(/\/admin\/projects\/([a-f0-9]{24})/) || html.match(/\/admin\/projects\/([a-f0-9]{24})/);
+      return { status: res.status, id: match ? match[1] : null };
+    }, { managerId: managerValue, editorId: editorValue });
+    expect(created.status).toBe(200);
+    expect(created.id).toBeTruthy();
+    const projectId = created.id;
+
+    try {
+      const flow = await page.evaluate(async (id) => {
+        const statuses = [];
+        for (const toStatus of ["ongoing", "submitted", "completed"]) {
+          const res = await fetch(`/admin/projects/${id}/transition`, {
+            method: "POST",
+            headers: { "content-type": "application/x-www-form-urlencoded" },
+            body: new URLSearchParams({ toStatus }).toString(),
+          });
+          statuses.push(res.status);
+        }
+        const payRes = await fetch(`/admin/projects/${id}/commission/paid`, {
+          method: "POST",
+          headers: { accept: "application/json" },
+        });
+        return { statuses, payStatus: payRes.status };
+      }, projectId);
+      expect(flow.statuses).toEqual([200, 200, 200]);
+      expect(flow.payStatus).toBe(200);
+
+      await page.goto("/admin/analytics");
+      await page.waitForLoadState("networkidle");
+      const expectedRevenue = baseRevenue + 5000;
+      const expectedEditorCost = baseEditorCost + 1500;
+      const expectedManagerCommission = baseManagerCommission + 600;
+      const expectedProfit = expectedRevenue - expectedEditorCost - expectedManagerCommission;
+      expect(expectedProfit).toBeCloseTo(baseProfit + 2900, 2);
+
+      expect(await analyticsValue("Client Revenue")).toBeCloseTo(expectedRevenue, 2);
+      expect(await analyticsValue("Editor Cost")).toBeCloseTo(expectedEditorCost, 2);
+      expect(await analyticsValue("Manager Commission")).toBeCloseTo(expectedManagerCommission, 2);
+      expect(await analyticsValue("Total Profit")).toBeCloseTo(expectedProfit, 2);
+    } finally {
+      await page.evaluate(async (id) => {
+        await fetch(`/admin/projects/${id}/delete`, { method: "POST" });
+      }, projectId);
+    }
+  });
+
   test("cleanup probe projects", async ({ page }) => {
     await login(page, OWNER);
     // Remove everything this file created so shared suites keep exact counts.

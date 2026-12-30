@@ -1,4 +1,5 @@
 import { Project } from "../models/Project.js";
+import { getPaidCommissionAmount } from "./commissionState.js";
 import { createNotification, broadcastDashboardUpdate } from "./notifications.js";
 
 const STATUSES = [
@@ -91,7 +92,7 @@ export function getClientAmount(project) {
 }
 
 export function getProfit(project) {
-  return getClientAmount(project) - getEditorAmount(project);
+  return getClientAmount(project) - getEditorAmount(project) - getPaidCommissionAmount(project);
 }
 
 export function isPayoutPaid(project, who) {
@@ -101,6 +102,7 @@ export function isPayoutPaid(project, who) {
 export function computeFinancialSummary(projects) {
   let totalClientAmount = 0;
   let totalEditorAmount = 0;
+  let totalManagerCommission = 0;
   let pendingPayment = 0;
   let paymentMade = 0;
   let totalPaid = 0;
@@ -112,6 +114,7 @@ export function computeFinancialSummary(projects) {
     const editorAmount = getEditorAmount(p);
     totalClientAmount += clientAmount;
     totalEditorAmount += editorAmount;
+    totalManagerCommission += getPaidCommissionAmount(p);
     if (isPayoutPaid(p, "editor")) {
       paymentMade += editorAmount;
       totalPaid++;
@@ -122,7 +125,8 @@ export function computeFinancialSummary(projects) {
   return {
     totalClientAmount,
     totalEditorAmount,
-    totalProfit: totalClientAmount - totalEditorAmount,
+    totalManagerCommission,
+    totalProfit: totalClientAmount - totalEditorAmount - totalManagerCommission,
     completedCount,
     pendingPayment,
     paymentMade,
@@ -219,7 +223,7 @@ export async function getDashboardSnapshot(ProjectModel, { istStart, now, withFi
         // Only the fields computeFinancialSummary reads, so the dashboard never
         // ships whole project documents for a money total.
         financials: withFinancials
-          ? [{ $match: { status: "completed" } }, { $project: { editorAmount: 1, payment: 1 } }]
+          ? [{ $match: { status: "completed" } }, { $project: { editorAmount: 1, payment: 1, managerCommission: 1 } }]
           : [],
       },
     },
@@ -376,7 +380,7 @@ export async function getEditorWorkload(ProjectModel, { now }) {
 // Only the fields computeFinancialSummary reads, so the existing (bit-exact)
 // money maths is reused without shipping whole project documents.
 export async function loadFinancialInputs(ProjectModel) {
-  return ProjectModel.find({ status: "completed" }).select("status editorAmount payment").lean();
+  return ProjectModel.find({ status: "completed" }).select("status editorAmount payment managerCommission").lean();
 }
 
 export async function updateEditorAvailability(editorId, UserModel, ProjectModel) {

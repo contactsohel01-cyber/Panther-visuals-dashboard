@@ -2,8 +2,12 @@ import {
   computeFinancialSummary,
   getClientAmount,
   getEditorAmount,
+  getProfit,
   isPayoutPaid,
 } from "./workflow.js";
+import { getCommissionState } from "./commissionState.js";
+
+export { getCommissionState };
 
 // ---------------------------------------------------------------------------
 // Payment responsibility policy (Phase 3)
@@ -112,35 +116,6 @@ function personName(ref, fallback = "") {
 
 function projectClientName(project) {
   return project?.clientRef?.name || project?.client?.name || project?.clientName || "";
-}
-
-export function getCommissionState(project) {
-  const commission = project?.managerCommission || {};
-  const managerId = personId(commission.manager) || personId(project?.manager) || personId(project?.ownerAdmin);
-  const rawAmount = commission.amount;
-  const confirmed =
-    commission.amountConfirmed === true &&
-    rawAmount !== null &&
-    rawAmount !== undefined &&
-    Number.isFinite(Number(rawAmount)) &&
-    Number(rawAmount) >= 0;
-
-  const amount = confirmed ? Number(rawAmount) : null;
-  const paid = confirmed && commission.status === "paid";
-
-  return {
-    managerId,
-    rateType: commission.rateType || "unconfirmed",
-    rateValue: commission.rateValue ?? null,
-    confirmed,
-    amount,
-    paid,
-    paidAt: commission.paidAt || null,
-    pending: confirmed ? (paid ? 0 : amount) : null,
-    status: confirmed ? (paid ? "paid" : "pending") : "unconfirmed",
-    note: commission.note || "",
-    reason: confirmed ? null : "Commission calculation method not confirmed",
-  };
 }
 
 export function buildEditorPaymentSummary(projects) {
@@ -377,7 +352,7 @@ export function buildFinancialDashboard(projects) {
       clientName: projectClientName(project),
       clientAmount,
       editorAmount,
-      profit: clientAmount - editorAmount,
+      profit: getProfit(project),
       editorPaymentStatus: isPayoutPaid(project, "editor") ? "paid" : "pending",
     };
   });

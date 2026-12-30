@@ -1,4 +1,4 @@
-import { getCommissionState } from "./financials.js";
+import { getCommissionState } from "./commissionState.js";
 
 // Explicitly configured commissions only: empty default managerCommission
 // objects (rateType "unconfirmed", no confirmed amount, no history) are excluded.

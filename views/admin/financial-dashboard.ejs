@@ -20,7 +20,7 @@
     <h2><%= formatMoney(totals.editorCost) %></h2>
   </article>
   <article class="card admin-metric">
-    <p class="muted small">Profit (Client − Editor)</p>
+    <p class="muted small">Profit (Client − Editor − Manager Commission)</p>
     <h2 style="color:<%= totals.profit >= 0 ? 'var(--success)' : 'var(--danger)' %>"><%= formatMoney(totals.profit) %></h2>
   </article>
   <article class="card admin-metric">

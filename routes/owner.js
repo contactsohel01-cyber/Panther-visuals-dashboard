@@ -79,6 +79,7 @@ ownerRouter.get("/analytics", async (req, res) => {
       adminAssign,
       totalClientAmount: summary.totalClientAmount,
       totalEditorAmount: summary.totalEditorAmount,
+      totalManagerCommission: summary.totalManagerCommission,
       totalProfit: summary.totalProfit,
       totalPaid: summary.totalPaid,
       formatMoney,

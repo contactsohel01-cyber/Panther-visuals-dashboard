@@ -838,7 +838,11 @@ async function main() {
       // Revenue/editor cost/profit are computed from completed projects only.
       assert.equal(ownerDashboard.totals.revenue, 5000 + 4000 + 7000 + 3500 + 3000 + 1200 + 2500);
       assert.equal(ownerDashboard.totals.editorCost, 1000 + 800 + 2000 + 600 + 500 + 300 + 700);
-      assert.equal(ownerDashboard.totals.profit, ownerDashboard.totals.revenue - ownerDashboard.totals.editorCost);
+      // pManagerResp has a ₹400 confirmed paid manager commission on a completed project.
+      assert.equal(
+        ownerDashboard.totals.profit,
+        ownerDashboard.totals.revenue - ownerDashboard.totals.editorCost - 400,
+      );
 
       assert.equal(ownerDashboard.editorPayments.totalPayable, 1000 + 800 + 2000 + 600 + 500 + 300 + 700);
       assert.equal(ownerDashboard.editorPayments.totalPaid, 1000 + 2000 + 600 + 500 + 300);
@@ -851,6 +855,24 @@ async function main() {
       assert.equal(ownerDashboard.commissions.totalEarned, 400);
       assert.equal(ownerDashboard.commissions.totalPaid, 400);
       assert.equal(ownerDashboard.commissions.totalPending, 0);
+    });
+
+    await check("Owner analytics shows Manager Commission card and reduced Total Profit", async () => {
+      const res = await request(ownerCookie, "/admin/analytics");
+      assert.equal(res.status, 200);
+      const html = await res.text();
+      const fmt = (v) => `₹${Number(v).toFixed(2)}`;
+      const revenue = ownerDashboard.totals.revenue;
+      const editorCost = ownerDashboard.totals.editorCost;
+      const expectedProfit = revenue - editorCost - 400;
+      assert.ok(html.includes(`<p class="muted small">Client Revenue</p><h2 style="color:var(--success)">${fmt(revenue)}</h2>`));
+      assert.ok(html.includes(`<p class="muted small">Editor Cost</p><h2 style="color:var(--danger)">${fmt(editorCost)}</h2>`));
+      assert.ok(html.includes(`<p class="muted small">Manager Commission</p><h2 style="color:var(--danger)">${fmt(400)}</h2>`));
+      assert.ok(
+        html.includes(
+          `<p class="muted small">Total Profit</p><h2 style="color:${expectedProfit >= 0 ? "var(--success)" : "var(--danger)"}">${fmt(expectedProfit)}</h2>`,
+        ),
+      );
     });
 
     await check("Manager commission appears in payment status/dashboard/commissions page and paying syncs all three", async () => {
@@ -902,6 +924,15 @@ async function main() {
           accept: "application/json",
         });
         assert.equal(payRes.status, 200);
+
+        // Paid commission on a non-completed project must not reduce completed-scope profit or the analytics card.
+        const analyticsNonCompleted = await request(ownerCookie, "/admin/analytics");
+        assert.equal(analyticsNonCompleted.status, 200);
+        assert.ok(
+          (await analyticsNonCompleted.text()).includes(
+            `<p class="muted small">Manager Commission</p><h2 style="color:var(--danger)">₹400.00</h2>`,
+          ),
+        );
 
         const paidPage = await request(ownerCookie, "/admin/payment-status?list=jrAdminPaid");
         assert.equal(paidPage.status, 200);

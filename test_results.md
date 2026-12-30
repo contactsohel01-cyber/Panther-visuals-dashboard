@@ -427,3 +427,13 @@ Dashboard 9th card now links to `/admin/payment-status?list=jrAdminPending&page=
 | `node --test tests/unit/*.test.mjs` | PASS — exit 0, 74/74 |
 | `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 56/56 |
 | `node tests/run-e2e.mjs panther-phases workflow filters owner-dashboard owner-dashboard-click owner-theme` | PASS — exit 0, 129 passed |
+
+## Analytics Manager Commission card + paid-commission profit — 2026-12-30
+
+Canonical Total Profit formula now `Client Revenue − Editor Cost − paid confirmed Manager Commission` for completed projects (`utils/workflow.js computeFinancialSummary`, with pure `getCommissionState`/`getPaidCommissionAmount` extracted to new `utils/commissionState.js` to avoid circular imports). Per-project profit (`getProfit`, financial-dashboard rows, project detail, /admin/profits ledger) subtracts that project's paid confirmed commission. Pending/unconfirmed commissions do not reduce profit; non-completed paid commissions do not affect completed-scope Total Profit/card. Analytics page adds "Manager Commission" card in financial row; labels updated on financial dashboard/profits. Manager Commissions detail page and Payment Status tabs unchanged. Tests added/updated unit, integration, and E2E analytics checks (75 unit, 57 integration, 130 E2E).
+
+| Command | Result |
+| --- | --- |
+| `node --test tests/unit/*.test.mjs` | PASS — exit 0, 75/75 |
+| `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 57/57 |
+| `node tests/run-e2e.mjs panther-phases workflow filters owner-dashboard owner-dashboard-click owner-theme` | PASS — exit 0, 130 passed |

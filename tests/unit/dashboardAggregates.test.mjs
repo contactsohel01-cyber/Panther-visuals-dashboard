@@ -218,6 +218,7 @@ test("dashboard counts and snapshot match the in-memory implementation on legacy
   assert.equal(summaryFromProjection.completedCount, 4);
   assert.equal(summaryFromProjection.totalClientAmount, 14000);
   assert.equal(summaryFromProjection.totalEditorAmount, 5500);
+  assert.equal(summaryFromProjection.totalManagerCommission, 0);
   assert.equal(summaryFromProjection.totalProfit, 8500);
   // Only the 3000 payout is pending; rows without a payout subdocument are not.
   assert.equal(summaryFromProjection.pendingPayment, 3000);

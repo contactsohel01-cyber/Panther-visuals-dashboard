@@ -30,8 +30,20 @@ test("getEditorAmount prefers top-level editorAmount, falls back to payment.edit
   assert.equal(getEditorAmount(project({ payment: { clientAmount: 99999 } })), 0);
 });
 
-test("getProfit is Client Amount - Editor Amount", () => {
+test("getProfit is Client Amount - Editor Amount - paid confirmed Manager Commission", () => {
   assert.equal(getProfit(SCENARIO), 35000);
+  assert.equal(
+    getProfit({ ...SCENARIO, managerCommission: { amount: 5000, amountConfirmed: true, status: "paid" } }),
+    30000,
+  );
+  assert.equal(
+    getProfit({ ...SCENARIO, managerCommission: { amount: 5000, amountConfirmed: true, status: "pending" } }),
+    35000,
+  );
+  assert.equal(
+    getProfit({ ...SCENARIO, managerCommission: { amount: 5000, amountConfirmed: false, status: "paid" } }),
+    35000,
+  );
 });
 
 test("summary counts completed projects only, regardless of payment status", () => {
@@ -43,8 +55,41 @@ test("summary counts completed projects only, regardless of payment status", () 
   assert.equal(summary.completedCount, 2);
   assert.equal(summary.totalClientAmount, 120000);
   assert.equal(summary.totalEditorAmount, 73000);
+  assert.equal(summary.totalManagerCommission, 0);
   assert.equal(summary.totalProfit, 47000);
   assert.equal(summary.totalPaid, 1);
+});
+
+test("summary subtracts paid confirmed Manager Commission on completed projects only", () => {
+  const paidCommission = {
+    ...SCENARIO,
+    managerCommission: { amount: 5000, amountConfirmed: true, status: "paid" },
+  };
+  const pendingCommission = project({
+    payment: { editor: { status: "pending" }, clientAmount: 20000, editorAmount: 5000 },
+    managerCommission: { amount: 1000, amountConfirmed: true, status: "pending" },
+  });
+  const unconfirmedCommission = project({
+    payment: { editor: { status: "pending" }, clientAmount: 10000, editorAmount: 2000 },
+    managerCommission: { rateType: "percentage", rateValue: 10, amountConfirmed: false },
+  });
+  const nonCompletedPaid = project({
+    status: "assigned",
+    payment: { editor: { status: "pending" }, clientAmount: 99999, editorAmount: 1 },
+    managerCommission: { amount: 9000, amountConfirmed: true, status: "paid" },
+  });
+
+  const summary = computeFinancialSummary([
+    paidCommission,
+    pendingCommission,
+    unconfirmedCommission,
+    nonCompletedPaid,
+  ]);
+  assert.equal(summary.completedCount, 3);
+  assert.equal(summary.totalClientAmount, 130000);
+  assert.equal(summary.totalEditorAmount, 72000);
+  assert.equal(summary.totalManagerCommission, 5000);
+  assert.equal(summary.totalProfit, 53000);
 });
 
 test("pending -> paid transition: earnings invariant, only payment summaries move", () => {

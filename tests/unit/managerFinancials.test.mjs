@@ -56,7 +56,7 @@ test("editor summary counts only completed projects, exactly once", () => {
   assert.equal(editorOne.projectCount, 2);
 });
 
-test("profit stays Client Amount - Editor Amount and is independent of payout status", () => {
+test("profit stays Client Amount - Editor Amount - paid Manager Commission and is independent of payout status", () => {
   const dashboard = buildFinancialDashboard(projects);
   assert.equal(dashboard.totals.revenue, 15000);
   assert.equal(dashboard.totals.editorCost, 3500);
@@ -66,6 +66,28 @@ test("profit stays Client Amount - Editor Amount and is independent of payout st
   const p2 = dashboard.projectRows.find((row) => row.projectId === "p2");
   assert.equal(p2.profit, 5000);
   assert.equal(p2.editorPaymentStatus, "pending");
+
+  const withCommission = buildFinancialDashboard([
+    project({
+      _id: "paid-commission",
+      managerCommission: { amount: 500, amountConfirmed: true, status: "paid" },
+    }),
+    project({
+      _id: "pending-commission",
+      managerCommission: { amount: 400, amountConfirmed: true, status: "pending" },
+    }),
+    project({
+      _id: "unconfirmed-commission",
+      managerCommission: { rateType: "percentage", rateValue: 10, amountConfirmed: false },
+    }),
+  ]);
+  assert.equal(withCommission.totals.revenue, 15000);
+  assert.equal(withCommission.totals.editorCost, 3000);
+  assert.equal(withCommission.totals.profit, 11500);
+  const paidRow = withCommission.projectRows.find((row) => row.projectId === "paid-commission");
+  assert.equal(paidRow.profit, 3500);
+  const pendingRow = withCommission.projectRows.find((row) => row.projectId === "pending-commission");
+  assert.equal(pendingRow.profit, 4000);
 });
 
 test("commission without a confirmed explicit amount is never calculated", () => {
