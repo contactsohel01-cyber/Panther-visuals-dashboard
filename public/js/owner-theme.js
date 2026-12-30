@@ -1,5 +1,5 @@
-// Owner-only theme controller: light/dark toggle with persistence.
-// Runs only on owner pages (the toggle is rendered exclusively there).
+// Owner + Manager theme controller: light/dark toggle with persistence.
+// Runs only on owner/manager pages (the toggle is rendered exclusively there).
 // Storage failures and private-mode denials fall back to light, never breaking render.
 (function () {
   var STORAGE_KEY = "panther-owner-theme";
@@ -8,7 +8,15 @@
   var TRANSITION_MS = 2000;
 
   var toggle = document.querySelector("[data-owner-theme-toggle]");
-  if (!toggle || !document.body.classList.contains("layout-owner")) return;
+  if (
+    !toggle ||
+    !(
+      document.body.classList.contains("layout-owner") ||
+      document.body.classList.contains("layout-manager")
+    )
+  ) {
+    return;
+  }
 
   function readStored() {
     try {

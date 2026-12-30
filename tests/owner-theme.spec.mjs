@@ -169,12 +169,13 @@ test.describe("Owner theme toggle", () => {
     await ctx.close();
   });
 
-  test("toggle is Owner-only; other roles are untouched", async ({ page }) => {
+  test("toggle is exposed to Owner and Manager only; editor and public are untouched", async ({ page }) => {
     await login(page, MANAGER);
     await page.goto("/admin");
     await page.waitForLoadState("networkidle");
-    await expect(page.locator("[data-owner-theme-toggle]")).toHaveCount(0);
+    await expect(page.locator("[data-owner-theme-toggle]")).toBeVisible();
     await expect(page.locator("body.layout-owner")).toHaveCount(0);
+    await expect(page.locator("body.layout-manager")).toHaveCount(1);
     expect(await page.evaluate(() => document.body.getAttribute("data-owner-theme"))).toBe("light");
 
     await login(page, EDITOR);
@@ -185,6 +186,101 @@ test.describe("Owner theme toggle", () => {
 
     await page.goto("/login");
     await expect(page.locator("[data-owner-theme-toggle]")).toHaveCount(0);
+  });
+
+  test("manager toggle switches theme, persists across reload and manager pages, and keeps sidebar dark navy", async ({ page }) => {
+    await login(page, MANAGER);
+    await page.goto("/admin");
+    await page.waitForLoadState("networkidle");
+    expect(await theme(page)).toBe("light");
+    await expect(page.locator("body")).toHaveClass(/layout-manager/);
+    const toggle = page.locator("[data-owner-theme-toggle]");
+    await expect(toggle).toBeVisible();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await expect(toggle).toHaveAttribute("aria-label", "Switch to dark mode");
+
+    const light = await page.evaluate(() => ({
+      card: getComputedStyle(document.querySelector(".admin-main .card")).backgroundColor,
+      sidebar: getComputedStyle(document.querySelector(".admin-sidebar")).backgroundColor,
+      topbar: getComputedStyle(document.querySelector(".page-content > .topbar")).backgroundColor,
+    }));
+    expect(light.card).toBe("rgb(255, 255, 255)");
+    expect(light.sidebar).toBe("rgb(17, 24, 39)");
+
+    await toggle.click();
+    await expect.poll(() => theme(page), { timeout: 5000 }).toBe("dark");
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(toggle).toHaveAttribute("aria-label", "Switch to light mode");
+    expect(await storedTheme(page)).toBe("dark");
+
+    await expect
+      .poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor), { timeout: 5000 })
+      .toBe("rgb(15, 20, 29)");
+    await expect
+      .poll(() => page.evaluate(() => getComputedStyle(document.querySelector(".admin-main .card")).backgroundColor), { timeout: 5000 })
+      .toBe("rgb(22, 28, 39)");
+    await expect
+      .poll(() => page.evaluate(() => getComputedStyle(document.querySelector(".page-content > .topbar")).backgroundColor), { timeout: 5000 })
+      .toBe("rgb(11, 14, 21)");
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector(".admin-sidebar")).backgroundColor)).toBe(
+      light.sidebar,
+    );
+
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    expect(await theme(page)).toBe("dark");
+    await expect(page.locator("[data-owner-theme-toggle]")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("body")).toHaveClass(/layout-manager/);
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector(".admin-main .card")).backgroundColor)).toBe(
+      "rgb(22, 28, 39)",
+    );
+
+    await page.goto("/admin/analytics");
+    await page.waitForLoadState("networkidle");
+    expect(await theme(page)).toBe("dark");
+    await expect(page.locator("[data-owner-theme-toggle]")).toBeVisible();
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(15, 20, 29)");
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector(".admin-main .card")).backgroundColor)).toBe(
+      "rgb(22, 28, 39)",
+    );
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector(".admin-sidebar")).backgroundColor)).toBe(
+      "rgb(17, 24, 39)",
+    );
+
+    await page.locator("[data-owner-theme-toggle]").click();
+    await expect.poll(() => theme(page), { timeout: 5000 }).toBe("light");
+    expect(await storedTheme(page)).toBe("light");
+    await expect
+      .poll(() => page.evaluate(() => getComputedStyle(document.querySelector(".admin-main .card")).backgroundColor), { timeout: 5000 })
+      .toBe("rgb(255, 255, 255)");
+  });
+
+  test("saved dark theme renders dark from the first paint on manager pages (no light flash)", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem("panther-owner-theme", "dark");
+    });
+    await login(page, MANAGER);
+    await page.goto("/admin");
+    const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(bg).toBe("rgb(15, 20, 29)");
+    expect(await theme(page)).toBe("dark");
+    await expect(page.locator("[data-owner-theme-toggle]")).toHaveAttribute("aria-pressed", "true");
+    await page.waitForLoadState("networkidle");
+  });
+
+  test("shared theme key persists across manager and owner sessions", async ({ page }) => {
+    await login(page, MANAGER);
+    await page.goto("/admin");
+    await page.waitForLoadState("networkidle");
+    await page.locator("[data-owner-theme-toggle]").click();
+    await expect.poll(() => theme(page), { timeout: 5000 }).toBe("dark");
+
+    await page.context().clearCookies();
+    await login(page, OWNER);
+    await page.goto("/admin");
+    await page.waitForLoadState("networkidle");
+    expect(await theme(page)).toBe("dark");
+    await expect(page.locator("[data-owner-theme-toggle]")).toHaveAttribute("aria-pressed", "true");
   });
 
   test("Owner interactions keep working in both themes", async ({ page }) => {

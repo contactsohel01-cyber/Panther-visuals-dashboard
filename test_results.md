@@ -447,3 +447,13 @@ Owner Analytics financials scoped server-side to owner-created completed project
 | `node --test tests/unit/*.test.mjs` | PASS — exit 0, 80/80 |
 | `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 58/58 |
 | `node tests/run-e2e.mjs panther-phases workflow filters owner-dashboard owner-dashboard-click owner-theme` | PASS — exit 0, 131 passed |
+
+## Manager portal dark/light theme — 2026-12-30
+
+Admin/manager pages now get body class `layout-manager`, pre-paint theme bootstrap, `owner-theme.js`, and the same liquid-glass toggle markup in the topbar, sharing `panther-owner-theme` localStorage key with owner. Added additive `body.layout-manager[data-owner-theme="dark"]` CSS mirroring owner dark tokens/overrides/transition/reduced-motion; owner CSS/layout untouched; manager sidebar keeps dark navy in both themes. Tests updated/added for role isolation, manager toggle/click/persistence, `/admin` + `/admin/analytics` dark computed styles, pre-paint no-flash, sidebar color, and shared key persistence manager→owner.
+
+| Command | Result |
+| --- | --- |
+| `node --test tests/unit/*.test.mjs` | PASS — exit 0, 80/80 |
+| `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 58/58 |
+| `node tests/run-e2e.mjs panther-phases workflow filters owner-dashboard owner-dashboard-click owner-theme` | PASS — exit 0, 134 passed |
