@@ -1,0 +1,143 @@
+<%- include("../partials/header", { pageTitle }) %>
+<%- include("./partials/layout-start", { activeSection }) %>
+
+<section class="admin-page-head">
+  <div>
+    <p class="eyebrow">Finance</p>
+    <h1>Manager Commissions</h1>
+    <p class="muted">Track configured Manager commissions, pending payouts, and payment history.</p>
+  </div>
+  <a class="btn btn--outline" href="/admin">Back to Dashboard</a>
+</section>
+
+<section class="admin-metrics">
+  <article class="card admin-metric">
+    <p class="muted small">Total Commissions</p>
+    <h2><%= summary.totalCommissions %></h2>
+  </article>
+  <article class="card admin-metric">
+    <p class="muted small">Pending Amount</p>
+    <h2 style="color:<%= summary.pendingAmount > 0 ? 'var(--warning)' : 'inherit' %>"><%= formatMoney(summary.pendingAmount) %></h2>
+  </article>
+  <article class="card admin-metric">
+    <p class="muted small">Paid Amount</p>
+    <h2 style="color:<%= summary.paidAmount > 0 ? 'var(--success)' : 'inherit' %>"><%= formatMoney(summary.paidAmount) %></h2>
+  </article>
+  <article class="card admin-metric">
+    <p class="muted small">Pending</p>
+    <h2><%= summary.pendingCount %></h2>
+  </article>
+  <article class="card admin-metric">
+    <p class="muted small">Paid</p>
+    <h2><%= summary.paidCount %></h2>
+  </article>
+</section>
+
+<% if (summary.totalCommissions === 0) { %>
+  <div class="card admin-panel">
+    <p class="muted">No manager commissions yet</p>
+  </div>
+<% } else { %>
+  <div class="card admin-panel admin-toolbar">
+    <form method="get" action="/admin/manager-commissions" class="admin-filter-bar">
+      <label>
+        <span class="sr-only">Search</span>
+        <input name="q" type="search" placeholder="Search by project, client, manager..." value="<%= filters.search %>" />
+      </label>
+      <label>
+        <span class="sr-only">Status</span>
+        <select name="status">
+          <option value="all" <%= filters.status === "all" ? "selected" : "" %>>All statuses</option>
+          <option value="pending" <%= filters.status === "pending" ? "selected" : "" %>>Pending</option>
+          <option value="paid" <%= filters.status === "paid" ? "selected" : "" %>>Paid</option>
+        </select>
+      </label>
+      <label>
+        <span class="sr-only">Manager</span>
+        <select name="manager">
+          <option value="" <%= !filters.manager ? "selected" : "" %>>All managers</option>
+          <% managers.forEach(function (manager) { %>
+            <option value="<%= manager.id %>" <%= filters.manager === String(manager.id) ? "selected" : "" %>><%= manager.name %></option>
+          <% }) %>
+        </select>
+      </label>
+      <button class="btn" type="submit">Apply</button>
+      <a class="btn btn--outline" href="/admin/manager-commissions">Reset</a>
+    </form>
+  </div>
+
+  <div class="card admin-panel">
+    <% if (!rows.length) { %>
+      <p class="muted">No manager commissions match your filters. <a class="admin-link" href="/admin/manager-commissions">Reset filters</a></p>
+    <% } else { %>
+      <div class="overflow-auto">
+        <table class="table" role="table">
+          <thead>
+            <tr>
+              <th scope="col">Project</th>
+              <th scope="col">Client</th>
+              <th scope="col">Supervisor Manager</th>
+              <th scope="col">Type</th>
+              <th scope="col">Rate</th>
+              <th scope="col">Amount</th>
+              <th scope="col">Status</th>
+              <th scope="col">Confirmed</th>
+              <th scope="col">Last updated / History</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% rows.forEach(function (row) { %>
+              <% var statusClass = row.status === "paid" ? "ok" : row.status === "pending" ? "pending" : "muted"; %>
+              <% var typeLabel = row.rateType === "fixed" ? "Fixed" : row.rateType === "percentage" ? "Percentage" : "Unconfirmed"; %>
+              <% var rateLabel = row.rateValue === null || row.rateValue === undefined ? "—" : row.rateType === "fixed" ? formatMoney(row.rateValue) : row.rateType === "percentage" ? row.rateValue + "%" : String(row.rateValue); %>
+              <tr>
+                <td><a class="admin-link" href="/admin/projects/<%= row.projectId %>"><%= row.projectName %></a></td>
+                <td><%= row.clientName %></td>
+                <td>
+                  <% if (row.managerId) { %>
+                    <a href="/admin/managers/<%= row.managerId %>"><%= row.managerName %></a>
+                  <% } else { %>
+                    <%= row.managerName %>
+                  <% } %>
+                </td>
+                <td><%= typeLabel %></td>
+                <td><%= rateLabel %></td>
+                <td><%= row.confirmed ? formatMoney(row.amount) : "—" %></td>
+                <td><span class="tag tag--<%= statusClass %> capitalize"><%= row.status %></span></td>
+                <td><%= row.confirmed ? "Yes" : "No" %></td>
+                <td>
+                  <div><%= row.lastUpdated ? new Date(row.lastUpdated).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "—" %></div>
+                  <% if (row.historyCount > 0) { %>
+                    <details style="margin-top:4px">
+                      <summary class="muted small" style="cursor:pointer"><%= row.historyCount %> <%= row.historyCount === 1 ? "entry" : "entries" %></summary>
+                      <table class="table" style="margin-top:6px;font-size:12px">
+                        <thead>
+                          <tr><th>Date</th><th>Action</th><th>Method</th><th>Amount</th><th>Note</th></tr>
+                        </thead>
+                        <tbody>
+                          <% row.history.forEach(function (entry) { %>
+                            <tr>
+                              <td><%= entry.recordedAt ? new Date(entry.recordedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "—" %></td>
+                              <td><%= entry.action || "—" %></td>
+                              <td><%= entry.rateType || "—" %><%= entry.rateValue !== null && entry.rateValue !== undefined ? " (" + entry.rateValue + ")" : "" %></td>
+                              <td><%= entry.amount !== null && entry.amount !== undefined ? formatMoney(entry.amount) : "—" %></td>
+                              <td><%= entry.note || "—" %></td>
+                            </tr>
+                          <% }) %>
+                        </tbody>
+                      </table>
+                    </details>
+                  <% } %>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+      <%- include("../partials/pagination") %>
+    <% } %>
+  </div>
+<% } %>
+
+<%- include("./partials/layout-end") %>
+<%- include("../partials/footer") %>

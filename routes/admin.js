@@ -17,6 +17,10 @@ import {
   evaluateEditorPaymentPermission,
   OWNER_OVERRIDE_NOTE,
 } from "../utils/financials.js";
+import {
+  CONFIGURED_COMMISSION_MATCH,
+  getManagerCommissionSummary,
+} from "../utils/managerCommissions.js";
 
 export const adminRouter = express.Router();
 
@@ -31,7 +35,7 @@ adminRouter.get("/", async (req, res) => {
     const now = new Date();
     const istStart = startOfIstDay();
 
-    const [editors, snapshot, lists, recentNotifications, workloadByEditor] = await Promise.all([
+    const [editors, snapshot, lists, recentNotifications, workloadByEditor, configuredCommissionProjects] = await Promise.all([
       User.find({ role: "editor" }).select("name email availability isActive").sort({ name: 1 }).lean(),
       getDashboardSnapshot(Project, { istStart, now, withFinancials: req.user.role === "admin" }),
       getDashboardLists(Project, { now }),
@@ -41,6 +45,11 @@ adminRouter.get("/", async (req, res) => {
         .populate("project", "projectName")
         .lean(),
       getEditorWorkload(Project, { now }),
+      req.user.role === "owner"
+        ? Project.find(CONFIGURED_COMMISSION_MATCH)
+            .select("projectName managerCommission manager ownerAdmin updatedAt createdAt")
+            .lean()
+        : Promise.resolve([]),
     ]);
 
     const allProjects = lists.topProjects;
@@ -67,6 +76,10 @@ adminRouter.get("/", async (req, res) => {
 
   const profitData = req.user.role === "admin"
     ? computeFinancialSummary(financials)
+    : null;
+
+  const managerCommissionSummary = req.user.role === "owner"
+    ? getManagerCommissionSummary(configuredCommissionProjects)
     : null;
 
   const workflowProjects = allProjects.map((p) => ({
@@ -125,6 +138,7 @@ adminRouter.get("/", async (req, res) => {
     recentActivity: recentActivityTimeline,
     upcomingDeadlines,
     profitData,
+    managerCommissionSummary,
     formatMoney,
     formatStatus,
   });

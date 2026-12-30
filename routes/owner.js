@@ -14,6 +14,13 @@ import {
 import { normalizeQuery } from "../utils/admin.js";
 import { applyCommission, CommissionError } from "../utils/commission.js";
 import {
+  CONFIGURED_COMMISSION_MATCH,
+  buildManagerCommissionRows,
+  filterManagerCommissionRows,
+  getManagerFilterOptions,
+  summarizeManagerCommissionRows,
+} from "../utils/managerCommissions.js";
+import {
   formatStatus,
   getDashboardCounts,
   getEditorAmount,
@@ -600,6 +607,48 @@ ownerRouter.get("/financial-dashboard", requireOwner, async (req, res) => {
     if (req.accepts(["html", "json"]) === "json") {
       return res.status(500).json({ error: "Could not load financial dashboard." });
     }
+    req.flash("error", "Something went wrong.");
+    return res.redirect("/admin");
+  }
+});
+
+ownerRouter.get("/manager-commissions", requireOwner, async (req, res) => {
+  try {
+    const search = normalizeQuery(req.query.q);
+    const status = ["pending", "paid"].includes(req.query.status) ? req.query.status : "all";
+    const manager = normalizeQuery(req.query.manager);
+
+    const projects = await Project.find(CONFIGURED_COMMISSION_MATCH)
+      .select("projectName client clientRef manager ownerAdmin managerCommission updatedAt createdAt")
+      .populate("clientRef", "name")
+      .populate("manager", "name email")
+      .populate("ownerAdmin", "name email")
+      .populate("managerCommission.manager", "name email")
+      .lean();
+
+    const allRows = buildManagerCommissionRows(projects);
+    const summary = summarizeManagerCommissionRows(allRows);
+    const managers = getManagerFilterOptions(allRows);
+    const filtered = filterManagerCommissionRows(allRows, { search, status, manager });
+    const pager = paginate(filtered.length, parsePage(req.query.page));
+    const rows = filtered.slice(pager.skip, pager.skip + pager.pageSize);
+    const pagination = {
+      ...pager,
+      hrefFor: (page) => pageHref("/admin/manager-commissions", { q: search, status, manager }, page),
+    };
+
+    return res.render("admin/manager-commissions", {
+      pageTitle: "Manager Commissions",
+      activeSection: "manager-commissions",
+      rows,
+      summary,
+      managers,
+      filters: { search, status, manager },
+      pagination,
+      formatMoney,
+    });
+  } catch (err) {
+    console.error("Manager commissions error:", err);
     req.flash("error", "Something went wrong.");
     return res.redirect("/admin");
   }

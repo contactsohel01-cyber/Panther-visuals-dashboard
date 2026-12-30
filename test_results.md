@@ -407,3 +407,13 @@ Form no longer hides/disables editor select or editor amount when a manager supe
 | `node --test tests/unit/*.test.mjs` | PASS — exit 0, 69/69 |
 | `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 51/51 |
 | `node tests/run-e2e.mjs panther-phases workflow filters owner-dashboard owner-dashboard-click owner-theme` | PASS — exit 0, 128 passed |
+
+## Task B: owner dashboard Manager Commissions card + /admin/manager-commissions — 2026-12-30
+
+Added configured-commission listing helpers (`utils/managerCommissions.js`) using existing `getCommissionState`; owner-only `/admin/manager-commissions` page with global summary, search/status/manager filters, expandable history, pagination; 9th clickable "Manager Commissions" dashboard card (5+4 grid, light/dark, nth-child(9) icon); owner Finance sidebar link. Tests added/updated: unit population/rows/sort/filter/summary, integration page/filters/global summary/non-owner block, E2E card click + page content + search/status filters, layout 9-card count, dark theme page coverage. Protected files untouched; no new deps.
+
+| Command | Result |
+| --- | --- |
+| `node --test tests/unit/*.test.mjs` | PASS — exit 0, 74/74 |
+| `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 54/54 |
+| `node tests/run-e2e.mjs panther-phases workflow filters owner-dashboard owner-dashboard-click owner-theme` | PASS — exit 0, 129 passed |

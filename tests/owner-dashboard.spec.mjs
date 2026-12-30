@@ -70,17 +70,18 @@ test.describe("Owner Dashboard reference layout", () => {
     await expect(page.locator('.admin-sidebar__link[href="/admin/workspace"]')).toHaveCount(0);
     await expect(page.locator(".admin-sidebar .admin-brand")).toHaveCount(0);
     // Owner-only links present.
-    for (const href of ["/admin/managers", "/admin/financial-dashboard", "/admin/payment-status", "/admin/analytics"]) {
+    for (const href of ["/admin/managers", "/admin/financial-dashboard", "/admin/payment-status", "/admin/manager-commissions", "/admin/analytics"]) {
       await expect(page.locator(`.admin-sidebar__link[href="${href}"]`)).toHaveCount(1);
     }
+    await expect(page.locator('.admin-metric__link[href="/admin/manager-commissions"]')).toBeVisible();
     expect(consoleErrors).toEqual([]);
     expect(failed).toEqual([]);
   });
 
-  test("metric groups follow the 5 + 3 and 4-card reference arrangement", async ({ page }) => {
+  test("metric groups follow the 5 + 4 and 4-card reference arrangement", async ({ page }) => {
     await login(page, USERS.owner);
     await openDashboard(page);
-    await expect(page.locator(".admin-metrics--projects .admin-metric")).toHaveCount(8);
+    await expect(page.locator(".admin-metrics--projects .admin-metric")).toHaveCount(9);
     await expect(page.locator(".admin-metrics--editors .admin-metric")).toHaveCount(4);
     const m = await layoutMetrics(page);
     expect(m.projCols).toBe(5);

@@ -19,6 +19,7 @@
   <% } %>
   <% if (currentUser && currentUser.role === "owner") { %>
     <a class="admin-sidebar__link <%= activeSection === "payment-status" ? "is-active" : "" %>" href="/admin/payment-status"><svg class="admin-sidebar__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="2"/><path d="M1 10h22"/></svg><span>Payment Status</span></a>
+    <a class="admin-sidebar__link <%= activeSection === "manager-commissions" ? "is-active" : "" %>" href="/admin/manager-commissions"><svg class="admin-sidebar__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg><span>Manager Commissions</span></a>
   <% } %>
   <% if (currentUser && currentUser.role === "admin") { %>
     <a class="admin-sidebar__link <%= activeSection === "profits" ? "is-active" : "" %>" href="/admin/profits"><svg class="admin-sidebar__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg><span>Earnings</span></a>

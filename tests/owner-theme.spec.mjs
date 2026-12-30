@@ -265,6 +265,7 @@ test.describe("Owner theme toggle", () => {
     await page.locator("[data-owner-theme-toggle]").click();
     await expect.poll(() => theme(page), { timeout: 5000 }).toBe("dark");
     await page.waitForTimeout(2300);
+    await expect(page.locator('.admin-metric__link[href="/admin/manager-commissions"]')).toBeVisible();
     for (const [route, tag] of [
       ["/admin/workspace?tab=my", "workspace"],
       ["/admin/projects", "projects"],
@@ -272,6 +273,7 @@ test.describe("Owner theme toggle", () => {
       ["/admin/financial-dashboard", "financials"],
       ["/admin/payment-status", "payments"],
       ["/admin/managers", "managers"],
+      ["/admin/manager-commissions", "manager-commissions"],
       ["/admin/analytics", "analytics"],
     ]) {
       await page.goto(route);

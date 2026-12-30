@@ -753,6 +753,49 @@ async function main() {
       assert.ok(doc.managerCommission.history.length >= 1);
     });
 
+    await check("Owner Manager Commissions page lists configured commission with search/status/manager filters and global summary", async () => {
+      const page = await request(ownerCookie, "/admin/manager-commissions");
+      assert.equal(page.status, 200);
+      const html = await page.text();
+      assert.match(html, /Manager Commissions/);
+      assert.match(html, /Manager Responsible Paid/);
+      assert.match(html, /Manager A/);
+      assert.match(html, /Fixed/);
+      assert.match(html, /₹400\.00/);
+      assert.match(html, /tag--pending/);
+      assert.match(html, /Total Commissions/);
+
+      const searchMatch = await request(ownerCookie, "/admin/manager-commissions?q=Manager+Responsible+Paid");
+      assert.equal(searchMatch.status, 200);
+      const searchHtml = await searchMatch.text();
+      assert.match(searchHtml, /Manager Responsible Paid/);
+
+      const searchMiss = await request(ownerCookie, "/admin/manager-commissions?q=does-not-exist-xyz");
+      assert.equal(searchMiss.status, 200);
+      const missHtml = await searchMiss.text();
+      assert.match(missHtml, /No manager commissions match your filters/);
+      // Summary strip is global: it still shows the configured pending amount.
+      assert.match(missHtml, /₹400\.00/);
+
+      const pendingPage = await request(ownerCookie, "/admin/manager-commissions?status=pending");
+      assert.equal(pendingPage.status, 200);
+      assert.match(await pendingPage.text(), /Manager Responsible Paid/);
+
+      const paidBefore = await request(ownerCookie, "/admin/manager-commissions?status=paid");
+      assert.equal(paidBefore.status, 200);
+      const paidBeforeHtml = await paidBefore.text();
+      assert.match(paidBeforeHtml, /No manager commissions match your filters/);
+      assert.match(paidBeforeHtml, /₹400\.00/);
+
+      const managerPage = await request(ownerCookie, `/admin/manager-commissions?manager=${managerA._id}`);
+      assert.equal(managerPage.status, 200);
+      assert.match(await managerPage.text(), /Manager Responsible Paid/);
+
+      const otherManagerPage = await request(ownerCookie, `/admin/manager-commissions?manager=${managerB._id}`);
+      assert.equal(otherManagerPage.status, 200);
+      assert.match(await otherManagerPage.text(), /No manager commissions match your filters/);
+    });
+
     await check("Commission payment is atomic and idempotent", async () => {
       const first = await request(ownerCookie, `/admin/projects/${pManagerResp._id}/commission/paid`, {
         method: "POST",
@@ -764,6 +807,26 @@ async function main() {
         accept: "application/json",
       });
       assert.equal(second.status, 409);
+    });
+
+    await check("Manager Commissions page reflects paid status filter and paid summary", async () => {
+      const paidPage = await request(ownerCookie, "/admin/manager-commissions?status=paid");
+      assert.equal(paidPage.status, 200);
+      const html = await paidPage.text();
+      assert.match(html, /Manager Responsible Paid/);
+      assert.match(html, /tag--ok/);
+      assert.match(html, /₹400\.00/);
+
+      const pendingPage = await request(ownerCookie, "/admin/manager-commissions?status=pending");
+      assert.equal(pendingPage.status, 200);
+      assert.match(await pendingPage.text(), /No manager commissions match your filters/);
+    });
+
+    await check("Non-owner cannot access Manager Commissions page", async () => {
+      const adminRes = await request(adminACookie, "/admin/manager-commissions", { accept: "application/json" });
+      assert.equal(adminRes.status, 403);
+      const editorRes = await request(editorCookie, "/admin/manager-commissions");
+      assert.equal(editorRes.status, 302);
     });
 
     let ownerDashboard = null;
