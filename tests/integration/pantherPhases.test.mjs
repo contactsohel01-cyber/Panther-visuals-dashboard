@@ -875,6 +875,152 @@ async function main() {
       );
     });
 
+    await check("Role-scoped analytics isolates owner and manager lead financials", async () => {
+      const managerC = await User.create({
+        name: "Manager C",
+        email: "managerc@test.com",
+        passwordHash,
+        role: "admin",
+        isActive: true,
+      });
+      let ownerSupervised = null;
+      let managerCLead = null;
+      let managerBLead = null;
+      try {
+        ownerSupervised = await Project.create({
+          client: { name: "Scope Client" },
+          projectName: "Scope Owner Supervised Project",
+          status: "completed",
+          createdBy: owner._id,
+          manager: managerC._id,
+          ownerAdmin: managerC._id,
+          payment: {
+            amount: 11111,
+            clientAmount: 11111,
+            editorAmount: 2222,
+            editor: { status: "pending", responsiblePayer: "manager", responsibleManager: managerC._id },
+          },
+          managerCommission: {
+            manager: managerC._id,
+            rateType: "fixed",
+            rateValue: 333,
+            amount: 333,
+            amountConfirmed: true,
+            status: "paid",
+          },
+          completedAt: new Date(),
+        });
+        managerCLead = await Project.create({
+          client: { name: "Lead C Client" },
+          projectName: "Scope Manager C Lead Project",
+          status: "completed",
+          createdBy: managerC._id,
+          payment: {
+            amount: 44444,
+            clientAmount: 44444,
+            editorAmount: 5555,
+            editor: { status: "pending", responsiblePayer: "owner" },
+          },
+          managerCommission: {
+            manager: managerC._id,
+            rateType: "fixed",
+            rateValue: 666,
+            amount: 666,
+            amountConfirmed: true,
+            status: "paid",
+          },
+          completedAt: new Date(),
+        });
+        managerBLead = await Project.create({
+          client: { name: "Lead B Client" },
+          projectName: "Scope Manager B Lead Project",
+          status: "completed",
+          createdBy: managerB._id,
+          payment: {
+            amount: 77777,
+            clientAmount: 77777,
+            editorAmount: 8888,
+            editor: { status: "pending", responsiblePayer: "owner" },
+          },
+          managerCommission: {
+            manager: managerB._id,
+            rateType: "fixed",
+            rateValue: 999,
+            amount: 999,
+            amountConfirmed: true,
+            status: "paid",
+          },
+          completedAt: new Date(),
+        });
+
+        const fmt = (v) => `₹${Number(v).toFixed(2)}`;
+        const ownerRevenue = ownerDashboard.totals.revenue + 11111;
+        const ownerEditorCost = ownerDashboard.totals.editorCost + 2222;
+        const ownerCommission = 400 + 333;
+        const expectedOwnerProfit = ownerRevenue - ownerEditorCost - ownerCommission;
+
+        const ownerRes = await request(ownerCookie, "/admin/analytics");
+        assert.equal(ownerRes.status, 200);
+        const ownerHtml = await ownerRes.text();
+        assert.ok(ownerHtml.includes(`<p class="muted small">Manager Lead Projects</p><h2>`));
+        const managerIds = await User.find({ role: "admin" }).distinct("_id");
+        const expectedLeadCount = await Project.countDocuments({ createdBy: { $in: managerIds } });
+        assert.ok(ownerHtml.includes(`<p class="muted small">Manager Lead Projects</p><h2>${expectedLeadCount}</h2>`));
+        assert.ok(ownerHtml.includes(`<p class="muted small">Client Revenue</p><h2 style="color:var(--success)">${fmt(ownerRevenue)}</h2>`));
+        assert.ok(ownerHtml.includes(`<p class="muted small">Editor Cost</p><h2 style="color:var(--danger)">${fmt(ownerEditorCost)}</h2>`));
+        assert.ok(ownerHtml.includes(`<p class="muted small">Manager Commission</p><h2 style="color:var(--danger)">${fmt(ownerCommission)}</h2>`));
+        assert.ok(ownerHtml.includes(`<p class="muted small">Total Profit</p><h2 style="color:var(--success)">${fmt(expectedOwnerProfit)}</h2>`));
+        // Manager lead money must never appear in the owner response.
+        for (const forbidden of [fmt(44444), fmt(38223), fmt(77777), fmt(67890)]) {
+          assert.equal(ownerHtml.includes(forbidden), false, `owner response leaked ${forbidden}`);
+        }
+
+        const managerLogin = await login("managerc@test.com");
+        const managerCookie = managerLogin.cookie;
+        const mgrRes = await request(managerCookie, "/admin/analytics");
+        assert.equal(mgrRes.status, 200);
+        const mgrHtml = await mgrRes.text();
+        assert.match(mgrHtml, /My Lead Projects/);
+        assert.match(mgrHtml, /Owner Projects I Supervise/);
+        // Own lead full financials.
+        assert.ok(mgrHtml.includes(`<p class="muted small">Client Revenue</p><h2 style="color:var(--success)">${fmt(44444)}</h2>`));
+        assert.ok(mgrHtml.includes(`<p class="muted small">Editor Cost</p><h2 style="color:var(--danger)">${fmt(5555)}</h2>`));
+        assert.ok(mgrHtml.includes(`<p class="muted small">Manager Commission</p><h2 style="color:var(--danger)">${fmt(666)}</h2>`));
+        assert.ok(mgrHtml.includes(`<p class="muted small">My Profit</p><h2 style="color:var(--success)">${fmt(38223)}</h2>`));
+        // Supervised owner-created: only Editor Cost + Manager Commission.
+        assert.ok(mgrHtml.includes(`<p class="muted small">Editor Cost</p><h2 style="color:var(--danger)">${fmt(2222)}</h2>`));
+        assert.ok(mgrHtml.includes(`<p class="muted small">Manager Commission</p><h2 style="color:var(--danger)">${fmt(333)}</h2>`));
+        // Owner client revenue/profit and other managers' leads must be absent.
+        for (const forbidden of [fmt(11111), fmt(8556), fmt(77777), fmt(8888), fmt(67890)]) {
+          assert.equal(mgrHtml.includes(forbidden), false, `manager response leaked ${forbidden}`);
+        }
+
+        // Manager dashboard: replaced owner-wide money cards with scoped stats.
+        const mgrDashboard = await request(managerCookie, "/admin");
+        assert.equal(mgrDashboard.status, 200);
+        const mgrDashboardHtml = await mgrDashboard.text();
+        assert.match(mgrDashboardHtml, /My Lead Projects/);
+        assert.match(mgrDashboardHtml, /Supervised Owner Projects/);
+        assert.match(mgrDashboardHtml, /My Manager Commission/);
+        assert.ok(mgrDashboardHtml.includes(fmt(999)));
+        assert.equal(mgrDashboardHtml.includes("Client Revenue"), false);
+        assert.equal(mgrDashboardHtml.includes("Editor Costs"), false);
+
+        // /admin/profits is owner-only.
+        const managerProfits = await request(managerCookie, "/admin/profits", { accept: "application/json" });
+        assert.equal(managerProfits.status, 403);
+        const managerProfitsHtml = await request(managerCookie, "/admin/profits");
+        assert.equal(managerProfitsHtml.status, 302);
+        assert.equal(managerProfitsHtml.headers.get("location"), "/");
+        const ownerProfits = await request(ownerCookie, "/admin/profits");
+        assert.equal(ownerProfits.status, 200);
+      } finally {
+        const ids = [ownerSupervised?._id, managerCLead?._id, managerBLead?._id].filter(Boolean);
+        if (ids.length) await Project.deleteMany({ _id: { $in: ids } });
+        await User.deleteOne({ _id: managerC._id });
+      }
+    });
+
     await check("Manager commission appears in payment status/dashboard/commissions page and paying syncs all three", async () => {
       const createRes = await request(ownerCookie, "/admin/projects", {
         method: "POST",

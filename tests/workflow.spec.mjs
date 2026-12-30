@@ -93,7 +93,8 @@ test.describe("Sidebar Navigation", () => {
     expect(text).toContain("Dashboard");
     expect(text).toContain("Projects");
     expect(text).toContain("Clients");
-    expect(text).not.toContain("Earnings");
+    expect(text).toContain("Earnings");
+    expect(text).toContain("Analytics");
   });
 
   test("Admin sidebar", async ({ page }) => {
@@ -101,7 +102,7 @@ test.describe("Sidebar Navigation", () => {
     await page.goto("/admin/workspace");
     await page.waitForLoadState("networkidle");
     const text = await page.locator(".admin-sidebar").innerText();
-    expect(text).toContain("Earnings");
+    expect(text).not.toContain("Earnings");
     expect(text).toContain("Analytics");
     expect(text).toContain("All Users");
   });
@@ -498,10 +499,12 @@ test.describe("Admin Views", () => {
     }
   });
 
-  test("Earnings page", async ({ page }) => {
+  test("Earnings page is not accessible to managers", async ({ page }) => {
     await login(page, USERS.admin);
     await page.goto("/admin/profits");
-    await expect(page).toHaveURL(/\/admin\/profits/);
+    await page.waitForLoadState("networkidle");
+    expect(page.url()).not.toContain("/admin/profits");
+    await expect(page.locator("h1")).not.toContainText("Earnings Ledger");
   });
 
   test("Clients page", async ({ page }) => {
@@ -540,6 +543,13 @@ test.describe("Owner Views", () => {
     await login(page, USERS.owner);
     await page.goto("/admin/analytics");
     await expect(page.locator("h1")).toContainText("Analytics");
+  });
+
+  test("Earnings ledger", async ({ page }) => {
+    await login(page, USERS.owner);
+    await page.goto("/admin/profits");
+    await expect(page).toHaveURL(/\/admin\/profits/);
+    await expect(page.locator("h1")).toContainText("Earnings Ledger");
   });
 });
 

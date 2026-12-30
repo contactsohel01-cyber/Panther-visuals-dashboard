@@ -33,12 +33,11 @@
   <article class="card admin-metric admin-metric--link"><p class="muted small">Overdue Projects</p><h2 style="color:<%= overdueProjects > 0 ? 'var(--danger)' : 'inherit' %>"><%= overdueProjects %></h2><a class="admin-metric__link" href="/admin/projects?filter=overdue" aria-label="View overdue projects"><span aria-hidden="true"></span></a></article>
 </section>
 
-<% if (profitData && currentUser.role === "admin") { %>
+<% if (currentUser.role === "admin" && managerDashboardStats) { %>
 <section class="admin-metrics">
-  <article class="card admin-metric"><p class="muted small">Client Revenue</p><h2 style="color:var(--success)"><%= formatMoney(profitData.totalClientAmount) %></h2></article>
-  <article class="card admin-metric"><p class="muted small">Editor Costs</p><h2 style="color:var(--danger)"><%= formatMoney(profitData.totalEditorAmount) %></h2></article>
-  <article class="card admin-metric"><p class="muted small">Earnings</p><h2 style="color:<%= profitData.totalProfit >= 0 ? 'var(--success)' : 'var(--danger)' %>"><%= formatMoney(profitData.totalProfit) %></h2></article>
-  <article class="card admin-metric"><p class="muted small">Payments Made</p><h2><%= profitData.totalPaid %></h2></article>
+  <article class="card admin-metric"><p class="muted small">My Lead Projects</p><h2><%= managerDashboardStats.ownLeadCount %></h2></article>
+  <article class="card admin-metric"><p class="muted small">Supervised Owner Projects</p><h2><%= managerDashboardStats.supervisedCount %></h2></article>
+  <article class="card admin-metric"><p class="muted small">My Manager Commission</p><h2 style="color:var(--danger)"><%= formatMoney(managerDashboardStats.managerCommission) %></h2></article>
 </section>
 <% } %>
 

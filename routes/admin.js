@@ -10,7 +10,7 @@ import { Tutorial } from "../models/Tutorial.js";
 import { getDashboardCounts, getDashboardSnapshot, getDashboardLists, getEditorWorkload, loadFinancialInputs, formatStatus, getBadgeColor, updateEditorAvailability, setEditorAmount, markPayoutPaid, isPayoutPaid, computeEditorPayments, getEditorAmount, getClientAmount, getProfit, computeFinancialSummary } from "../utils/workflow.js";
 import { notifyProjectAssigned, broadcastDashboardUpdate, broadcastProjectCounts } from "../utils/notifications.js";
 import { requireDb } from "../middleware/requireDb.js";
-import { requireAuth, requireAdmin } from "../middleware/auth.js";
+import { requireAuth, requireAdmin, requireOwner } from "../middleware/auth.js";
 import { normalizeQuery, normalizeField, startOfIstDay, normalizeTutorialInput, parsePage, paginate, escapeRegex, pageHref } from "../utils/admin.js";
 import { serializeBankDetailsForDisplay } from "../utils/bankDetails.js";
 import {
@@ -21,6 +21,10 @@ import {
   CONFIGURED_COMMISSION_MATCH,
   getManagerCommissionBuckets,
 } from "../utils/managerCommissions.js";
+import {
+  managerLeadProjectFilter,
+  supervisedOwnerProjectFilter,
+} from "../utils/analyticsScope.js";
 
 export const adminRouter = express.Router();
 
@@ -34,10 +38,13 @@ adminRouter.get("/", async (req, res) => {
   try {
     const now = new Date();
     const istStart = startOfIstDay();
+    const ownerIds = req.user.role === "admin"
+      ? await User.find({ role: "owner" }).distinct("_id")
+      : [];
 
-    const [editors, snapshot, lists, recentNotifications, workloadByEditor, configuredCommissionProjects] = await Promise.all([
+    const [editors, snapshot, lists, recentNotifications, workloadByEditor, configuredCommissionProjects, managerDashboardStats] = await Promise.all([
       User.find({ role: "editor" }).select("name email availability isActive").sort({ name: 1 }).lean(),
-      getDashboardSnapshot(Project, { istStart, now, withFinancials: req.user.role === "admin" }),
+      getDashboardSnapshot(Project, { istStart, now, withFinancials: false }),
       getDashboardLists(Project, { now }),
       Notification.find()
         .sort({ createdAt: -1 })
@@ -50,12 +57,30 @@ adminRouter.get("/", async (req, res) => {
             .select("projectName managerCommission manager ownerAdmin updatedAt createdAt")
             .lean()
         : Promise.resolve([]),
+      req.user.role === "admin"
+        ? (async () => {
+            const ownFilter = managerLeadProjectFilter(req.user._id);
+            const supervisedFilter = supervisedOwnerProjectFilter(req.user._id, ownerIds);
+            const [ownInputs, supervisedInputs, ownLeadCount, supervisedCount] = await Promise.all([
+              loadFinancialInputs(Project, ownFilter),
+              loadFinancialInputs(Project, supervisedFilter),
+              Project.countDocuments(ownFilter),
+              Project.countDocuments(supervisedFilter),
+            ]);
+            const ownSummary = computeFinancialSummary(ownInputs);
+            const supervisedSummary = computeFinancialSummary(supervisedInputs);
+            return {
+              ownLeadCount,
+              supervisedCount,
+              managerCommission: ownSummary.totalManagerCommission + supervisedSummary.totalManagerCommission,
+            };
+          })()
+        : Promise.resolve(null),
     ]);
 
     const allProjects = lists.topProjects;
     const recentActivity = lists.recentActivity;
     const upcomingDeadlines = lists.upcomingDeadlines;
-    const financials = snapshot.financials;
 
   const {
     counts: projectCounts,
@@ -73,10 +98,6 @@ adminRouter.get("/", async (req, res) => {
     busy: activeEditors.filter((e) => e.availability === "busy").length,
     onLeave: activeEditors.filter((e) => e.availability === "on_leave").length,
   };
-
-  const profitData = req.user.role === "admin"
-    ? computeFinancialSummary(financials)
-    : null;
 
   const managerCommissionSummary = req.user.role === "owner"
     ? getManagerCommissionBuckets(configuredCommissionProjects)
@@ -137,7 +158,7 @@ adminRouter.get("/", async (req, res) => {
     recentNotifications,
     recentActivity: recentActivityTimeline,
     upcomingDeadlines,
-    profitData,
+    managerDashboardStats,
     managerCommissionSummary,
     formatMoney,
     formatStatus,
@@ -613,7 +634,7 @@ adminRouter.post("/editors/:id/toggle", async (req, res) => {
   }
 });
 
-adminRouter.get("/profits", async (req, res) => {
+adminRouter.get("/profits", requireOwner, async (req, res) => {
   try {
     const search = normalizeQuery(req.query.q);
     const editorFilter = normalizeQuery(req.query.editor);

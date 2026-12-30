@@ -22,6 +22,12 @@ import {
   summarizeManagerCommissionRows,
 } from "../utils/managerCommissions.js";
 import {
+  managerCreatedProjectFilter,
+  managerLeadProjectFilter,
+  ownerCreatedProjectFilter,
+  supervisedOwnerProjectFilter,
+} from "../utils/analyticsScope.js";
+import {
   formatStatus,
   getDashboardCounts,
   getEditorAmount,
@@ -49,39 +55,78 @@ ownerRouter.use((req, res, next) => {
 
 ownerRouter.get("/analytics", async (req, res) => {
   try {
-    const [counts, allUsers, ownerSplit, financialInputs] = await Promise.all([
-      getDashboardCounts(Project),
-      User.find().select("name email role isActive createdAt").sort({ createdAt: -1 }).lean(),
-      Project.aggregate([{ $group: { _id: "$ownerAssignment", count: { $sum: 1 } } }]),
-      loadFinancialInputs(Project),
+    if (req.user.role === "owner") {
+      const ownerIds = await User.find({ role: "owner" }).distinct("_id");
+      const managerIds = await User.find({ role: "admin" }).distinct("_id");
+      const [counts, allUsers, ownerSplit, managerLeadCount, financialInputs] = await Promise.all([
+        getDashboardCounts(Project),
+        User.find().select("name email role isActive createdAt").sort({ createdAt: -1 }).lean(),
+        Project.aggregate([{ $group: { _id: "$ownerAssignment", count: { $sum: 1 } } }]),
+        Project.countDocuments(managerCreatedProjectFilter(managerIds)),
+        // Server-side scope: only owner-created completed projects ever enter
+        // the owner's financial payload. Manager lead money is never loaded.
+        loadFinancialInputs(Project, ownerCreatedProjectFilter(ownerIds)),
+      ]);
+
+      const directAssign = ownerSplit.find((row) => row._id === "direct")?.count || 0;
+      const adminAssign = ownerSplit.find((row) => row._id === "admin")?.count || 0;
+      const ownerProjects = directAssign + adminAssign;
+      const summary = computeFinancialSummary(financialInputs);
+
+      const userBreakdown = {
+        owners: allUsers.filter((u) => u.role === "owner").length,
+        admins: allUsers.filter((u) => u.role === "admin").length,
+        editors: allUsers.filter((u) => u.role === "editor").length,
+        total: allUsers.length,
+      };
+
+      return res.render("admin/analytics", {
+        pageTitle: "Analytics",
+        activeSection: "analytics",
+        isOwnerAnalytics: true,
+        counts,
+        managerLeadCount,
+        userBreakdown,
+        ownerProjects,
+        directAssign,
+        adminAssign,
+        totalClientAmount: summary.totalClientAmount,
+        totalEditorAmount: summary.totalEditorAmount,
+        totalManagerCommission: summary.totalManagerCommission,
+        totalProfit: summary.totalProfit,
+        totalPaid: summary.totalPaid,
+        formatMoney,
+        formatStatus,
+      });
+    }
+
+    // Manager/admin analytics: own lead projects (full financials) plus
+    // owner-created projects they supervise (only Editor Cost + Manager
+    // Commission). Owner client revenue and profit are never fetched or passed.
+    const ownerIds = await User.find({ role: "owner" }).distinct("_id");
+    const ownLeadFilter = managerLeadProjectFilter(req.user._id);
+    const supervisedFilter = supervisedOwnerProjectFilter(req.user._id, ownerIds);
+    const [ownLeadInputs, supervisedInputs, ownLeadCount, supervisedCount] = await Promise.all([
+      loadFinancialInputs(Project, ownLeadFilter),
+      loadFinancialInputs(Project, supervisedFilter),
+      Project.countDocuments(ownLeadFilter),
+      Project.countDocuments(supervisedFilter),
     ]);
+    const ownSummary = computeFinancialSummary(ownLeadInputs);
+    const supervisedSummary = computeFinancialSummary(supervisedInputs);
 
-    const directAssign = ownerSplit.find((row) => row._id === "direct")?.count || 0;
-    const adminAssign = ownerSplit.find((row) => row._id === "admin")?.count || 0;
-    const ownerProjects = directAssign + adminAssign;
-
-    const summary = computeFinancialSummary(financialInputs);
-
-    const userBreakdown = {
-      owners: allUsers.filter((u) => u.role === "owner").length,
-      admins: allUsers.filter((u) => u.role === "admin").length,
-      editors: allUsers.filter((u) => u.role === "editor").length,
-      total: allUsers.length,
-    };
-
-    res.render("admin/analytics", {
+    return res.render("admin/analytics", {
       pageTitle: "Analytics",
       activeSection: "analytics",
-      counts,
-      userBreakdown,
-      ownerProjects,
-      directAssign,
-      adminAssign,
-      totalClientAmount: summary.totalClientAmount,
-      totalEditorAmount: summary.totalEditorAmount,
-      totalManagerCommission: summary.totalManagerCommission,
-      totalProfit: summary.totalProfit,
-      totalPaid: summary.totalPaid,
+      isOwnerAnalytics: false,
+      ownLeadCount,
+      supervisedCount,
+      ownLeadRevenue: ownSummary.totalClientAmount,
+      ownLeadEditorCost: ownSummary.totalEditorAmount,
+      ownLeadManagerCommission: ownSummary.totalManagerCommission,
+      ownLeadProfit: ownSummary.totalProfit,
+      supervisedEditorCost: supervisedSummary.totalEditorAmount,
+      supervisedManagerCommission: supervisedSummary.totalManagerCommission,
       formatMoney,
       formatStatus,
     });

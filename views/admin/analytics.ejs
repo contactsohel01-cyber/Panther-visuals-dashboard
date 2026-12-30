@@ -10,11 +10,13 @@
   <a class="btn btn--outline" href="/admin">Back to Dashboard</a>
 </section>
 
+<% if (isOwnerAnalytics) { %>
 <section class="admin-metrics">
   <article class="card admin-metric"><p class="muted small">Total Projects</p><h2><%= counts.total %></h2></article>
   <article class="card admin-metric"><p class="muted small">Active Projects</p><h2><%= counts.active %></h2></article>
   <article class="card admin-metric"><p class="muted small">Under Review</p><h2><%= counts.review %></h2></article>
   <article class="card admin-metric"><p class="muted small">Completed</p><h2><%= counts.completed %></h2></article>
+  <article class="card admin-metric"><p class="muted small">Manager Lead Projects</p><h2><%= managerLeadCount %></h2></article>
 </section>
 
 <section class="admin-metrics">
@@ -24,7 +26,7 @@
   <article class="card admin-metric"><p class="muted small">Editors</p><h2><%= userBreakdown.editors %></h2></article>
 </section>
 
-<section class="admin-metrics">
+<section class="admin-metrics" data-analytics-section="owner-financials">
   <article class="card admin-metric"><p class="muted small">Client Revenue</p><h2 style="color:var(--success)"><%= formatMoney(totalClientAmount) %></h2></article>
   <article class="card admin-metric"><p class="muted small">Editor Cost</p><h2 style="color:var(--danger)"><%= formatMoney(totalEditorAmount) %></h2></article>
   <article class="card admin-metric"><p class="muted small">Manager Commission</p><h2 style="color:var(--danger)"><%= formatMoney(totalManagerCommission) %></h2></article>
@@ -37,6 +39,26 @@
   <article class="card admin-metric"><p class="muted small">Direct to Editor</p><h2><%= directAssign %></h2></article>
   <article class="card admin-metric"><p class="muted small">Via Manager</p><h2><%= adminAssign %></h2></article>
 </section>
+<% } else { %>
+<section class="admin-metrics">
+  <article class="card admin-metric"><p class="muted small">My Lead Projects</p><h2><%= ownLeadCount %></h2></article>
+  <article class="card admin-metric"><p class="muted small">Supervised Owner Projects</p><h2><%= supervisedCount %></h2></article>
+</section>
+
+<h2 class="h2">My Lead Projects</h2>
+<section class="admin-metrics" data-analytics-section="manager-own-lead">
+  <article class="card admin-metric"><p class="muted small">Client Revenue</p><h2 style="color:var(--success)"><%= formatMoney(ownLeadRevenue) %></h2></article>
+  <article class="card admin-metric"><p class="muted small">Editor Cost</p><h2 style="color:var(--danger)"><%= formatMoney(ownLeadEditorCost) %></h2></article>
+  <article class="card admin-metric"><p class="muted small">Manager Commission</p><h2 style="color:var(--danger)"><%= formatMoney(ownLeadManagerCommission) %></h2></article>
+  <article class="card admin-metric"><p class="muted small">My Profit</p><h2 style="color:<%= ownLeadProfit >= 0 ? 'var(--success)' : 'var(--danger)' %>"><%= formatMoney(ownLeadProfit) %></h2></article>
+</section>
+
+<h2 class="h2">Owner Projects I Supervise</h2>
+<section class="admin-metrics" data-analytics-section="manager-supervised">
+  <article class="card admin-metric"><p class="muted small">Editor Cost</p><h2 style="color:var(--danger)"><%= formatMoney(supervisedEditorCost) %></h2></article>
+  <article class="card admin-metric"><p class="muted small">Manager Commission</p><h2 style="color:var(--danger)"><%= formatMoney(supervisedManagerCommission) %></h2></article>
+</section>
+<% } %>
 
 <%- include("./partials/layout-end") %>
 <%- include("../partials/footer") %>

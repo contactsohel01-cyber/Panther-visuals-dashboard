@@ -437,3 +437,13 @@ Canonical Total Profit formula now `Client Revenue − Editor Cost − paid conf
 | `node --test tests/unit/*.test.mjs` | PASS — exit 0, 75/75 |
 | `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 57/57 |
 | `node tests/run-e2e.mjs panther-phases workflow filters owner-dashboard owner-dashboard-click owner-theme` | PASS — exit 0, 130 passed |
+
+## Role-scoped analytics isolation — 2026-12-30
+
+Owner Analytics financials scoped server-side to owner-created completed projects with explicit Manager Lead Projects count; manager lead money never queried/passed. Manager Analytics shows own-lead full financials and supervised owner-created Editor Cost + Manager Commission only (owner client revenue/profit discarded server-side); scoped counts replace global counts/users/owner-assignment. Manager `/admin` dashboard gets scoped stats (own leads, supervised owner projects, own manager commission) instead of owner-wide financial cards. `/admin/profits` is owner-only (`requireOwner`) and sidebar Earnings link moved to owner-only. Added `utils/analyticsScope.js` pure scope helpers; approved protected `loadFinancialInputs` optional filter/projection extension. Tests updated/added across unit (scope rules), integration (owner/manager isolation, no leaked values, manager dashboard, profits block), and E2E (sidebar/profits, owner fixture, manager sections/dashboard).
+
+| Command | Result |
+| --- | --- |
+| `node --test tests/unit/*.test.mjs` | PASS — exit 0, 80/80 |
+| `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 58/58 |
+| `node tests/run-e2e.mjs panther-phases workflow filters owner-dashboard owner-dashboard-click owner-theme` | PASS — exit 0, 131 passed |

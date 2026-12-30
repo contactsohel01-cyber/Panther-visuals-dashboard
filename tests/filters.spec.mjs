@@ -125,7 +125,7 @@ test.describe("Editor project tabs", () => {
 
 test.describe("Earnings ledger filtering", () => {
   test("search narrows the ledger on the server", async ({ page }) => {
-    await login(page, USERS.admin);
+    await login(page, USERS.owner);
     await page.goto("/admin/profits?q=Paid");
     await page.waitForLoadState("networkidle");
 

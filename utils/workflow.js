@@ -379,8 +379,10 @@ export async function getEditorWorkload(ProjectModel, { now }) {
 
 // Only the fields computeFinancialSummary reads, so the existing (bit-exact)
 // money maths is reused without shipping whole project documents.
-export async function loadFinancialInputs(ProjectModel) {
-  return ProjectModel.find({ status: "completed" }).select("status editorAmount payment managerCommission").lean();
+export async function loadFinancialInputs(ProjectModel, filter = {}) {
+  return ProjectModel.find({ ...filter, status: "completed" })
+    .select("status editorAmount payment managerCommission createdBy manager ownerAdmin")
+    .lean();
 }
 
 export async function updateEditorAvailability(editorId, UserModel, ProjectModel) {

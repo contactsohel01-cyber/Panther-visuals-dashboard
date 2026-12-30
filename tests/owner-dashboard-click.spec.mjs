@@ -482,6 +482,7 @@ test.describe("Owner Dashboard command centre", () => {
     const baseManagerCommission = await analyticsValue("Manager Commission");
     const baseProfit = await analyticsValue("Total Profit");
     expect(baseProfit).toBeCloseTo(baseRevenue - baseEditorCost - baseManagerCommission, 2);
+    expect(await analyticsValue("Manager Lead Projects")).toBeGreaterThan(0);
 
     await page.goto("/admin/projects/new");
     await page.waitForLoadState("networkidle");
@@ -553,6 +554,42 @@ test.describe("Owner Dashboard command centre", () => {
       expect(await analyticsValue("Editor Cost")).toBeCloseTo(expectedEditorCost, 2);
       expect(await analyticsValue("Manager Commission")).toBeCloseTo(expectedManagerCommission, 2);
       expect(await analyticsValue("Total Profit")).toBeCloseTo(expectedProfit, 2);
+
+      // Manager analytics must isolate owner financials while showing own-lead full financials.
+      await page.context().clearCookies();
+      await login(page, MANAGER);
+      await page.goto("/admin/analytics");
+      await page.waitForLoadState("networkidle");
+      await expect(page.getByRole("heading", { name: "My Lead Projects" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Owner Projects I Supervise" })).toBeVisible();
+
+      const ownSection = page.locator('[data-analytics-section="manager-own-lead"]');
+      await expect(ownSection).toContainText("₹13000.00");
+      await expect(ownSection).toContainText("₹5500.00");
+      await expect(ownSection).toContainText("₹0.00");
+      await expect(ownSection).toContainText("₹7500.00");
+      const supervisedSection = page.locator('[data-analytics-section="manager-supervised"]');
+      await expect(supervisedSection).toContainText("₹1500.00");
+      await expect(supervisedSection).toContainText("₹600.00");
+      await expect(page.locator(".admin-main")).not.toContainText("₹5000.00");
+      await expect(page.locator(".admin-main")).not.toContainText("₹2900.00");
+      await expect(page.locator(".admin-main")).not.toContainText("Total Projects");
+
+      // Manager dashboard: scoped cards only, no owner-wide financial cards.
+      await page.goto("/admin");
+      await page.waitForLoadState("networkidle");
+      await expect(page.locator("article.admin-metric", { hasText: "My Lead Projects" })).toBeVisible();
+      await expect(page.locator("article.admin-metric", { hasText: "Supervised Owner Projects" })).toBeVisible();
+      await expect(page.locator("article.admin-metric", { hasText: "My Manager Commission" })).toContainText("₹600.00");
+      await expect(page.locator("article.admin-metric", { hasText: "Client Revenue" })).toHaveCount(0);
+      await expect(page.locator("article.admin-metric", { hasText: "Editor Costs" })).toHaveCount(0);
+      await expect(page.locator("article.admin-metric", { hasText: "Earnings" })).toHaveCount(0);
+
+      // Profits ledger is owner-only.
+      await page.goto("/admin/profits");
+      await page.waitForLoadState("networkidle");
+      expect(page.url()).not.toContain("/admin/profits");
+      await expect(page.getByRole("heading", { name: "Earnings Ledger" })).toHaveCount(0);
     } finally {
       await page.evaluate(async (id) => {
         await fetch(`/admin/projects/${id}/delete`, { method: "POST" });
