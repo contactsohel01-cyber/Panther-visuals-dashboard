@@ -3807,3 +3807,149 @@ body.layout-manager[data-owner-theme="dark"] .pv-type-chip,
 body.layout-manager[data-owner-theme="dark"] .type-chip {
   color: #E8EAF0;
 }
+
+/* Manager dark: remaining hardcoded-light base classes mapped to the same
+   canonical dark tokens as the Owner theme. */
+html:has(body.layout-manager[data-owner-theme="dark"]) {
+  background: #0F141D;
+}
+
+body.layout-manager[data-owner-theme="dark"] .page-content {
+  background: transparent;
+  color: var(--text);
+}
+
+body.layout-manager[data-owner-theme="dark"] .admin-shell,
+body.layout-manager[data-owner-theme="dark"] .admin-main {
+  background: transparent;
+  color: var(--text);
+}
+
+body.layout-manager[data-owner-theme="dark"] .admin-main .card,
+body.layout-manager[data-owner-theme="dark"] .admin-metric,
+body.layout-manager[data-owner-theme="dark"] .admin-panel,
+body.layout-manager[data-owner-theme="dark"] .admin-toolbar,
+body.layout-manager[data-owner-theme="dark"] .project-card,
+body.layout-manager[data-owner-theme="dark"] .workload-card,
+body.layout-manager[data-owner-theme="dark"] .admin-detail-grid > div {
+  background: var(--card);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+body.layout-manager[data-owner-theme="dark"] .detail-row {
+  background: var(--bg);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+body.layout-manager[data-owner-theme="dark"] .admin-filter-bar,
+body.layout-manager[data-owner-theme="dark"] .pager {
+  background: transparent;
+  color: var(--text);
+}
+
+body.layout-manager[data-owner-theme="dark"] .form-help {
+  color: var(--muted);
+}
+
+body.layout-manager[data-owner-theme="dark"] .admin-filter-bar input,
+body.layout-manager[data-owner-theme="dark"] .admin-filter-bar select {
+  background: var(--card);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+body.layout-manager[data-owner-theme="dark"] .editor-tabs {
+  border-bottom-color: var(--border);
+}
+
+body.layout-manager[data-owner-theme="dark"] .editor-tab {
+  color: var(--muted);
+}
+
+body.layout-manager[data-owner-theme="dark"] .editor-tab:hover {
+  color: var(--text);
+}
+
+body.layout-manager[data-owner-theme="dark"] .editor-tab.is-active {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+
+body.layout-manager[data-owner-theme="dark"] .editor-tab-count {
+  background: var(--border);
+  color: var(--muted);
+}
+
+body.layout-manager[data-owner-theme="dark"] .editor-tab.is-active .editor-tab-count {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+body.layout-manager[data-owner-theme="dark"] .code {
+  background: var(--border-light);
+  color: var(--text);
+}
+
+body.layout-manager[data-owner-theme="dark"] .meta-badge--low {
+  background: var(--border-light);
+  color: var(--muted);
+}
+
+body.layout-manager[data-owner-theme="dark"] .meta-badge--medium,
+body.layout-manager[data-owner-theme="dark"] .meta-badge--ongoing {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+body.layout-manager[data-owner-theme="dark"] .meta-badge--high,
+body.layout-manager[data-owner-theme="dark"] .meta-badge--urgent {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+body.layout-manager[data-owner-theme="dark"] .meta-badge--submitted {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+body.layout-manager[data-owner-theme="dark"] .meta-badge--completed {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+body.layout-manager[data-owner-theme="dark"] .meta-badge--assigned {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+body.layout-manager[data-owner-theme="dark"] .submission-table th {
+  background: var(--bg);
+  color: var(--muted);
+  border-bottom-color: var(--border);
+}
+
+body.layout-manager[data-owner-theme="dark"] .submission-table tbody tr:hover {
+  background: var(--hover);
+}
+
+body.layout-manager[data-owner-theme="dark"] .submission-table .status-tag {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+body.layout-manager[data-owner-theme="dark"] .project-header__meta-divider {
+  background: var(--muted);
+}
+
+body.layout-manager[data-owner-theme="dark"] .overdue-banner {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--text);
+}
+
+body.layout-manager[data-owner-theme="dark"] .footer {
+  background: transparent;
+  color: var(--muted);
+}

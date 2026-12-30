@@ -457,3 +457,13 @@ Admin/manager pages now get body class `layout-manager`, pre-paint theme bootstr
 | `node --test tests/unit/*.test.mjs` | PASS — exit 0, 80/80 |
 | `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 58/58 |
 | `node tests/run-e2e.mjs panther-phases workflow filters owner-dashboard owner-dashboard-click owner-theme` | PASS — exit 0, 134 passed |
+
+## Manager dark mode hardening — 2026-12-30
+
+CSS-only hardening under `body.layout-manager[data-owner-theme="dark"]` maps remaining hardcoded-light base classes (`.code`, `.meta-badge--*`, `.detail-row`, `.submission-table`, `.project-header__meta-divider`, `.overdue-banner`, `.pager`, `.admin-toolbar/.admin-filter-bar`, `.editor-tabs/.editor-tab`, `.project-card`, `.workload-card`, `.admin-detail-grid > div`, `.form-help`, etc.) to canonical dark tokens; added dark root/overscroll background. Owner CSS block untouched; manager sidebar dark navy preserved; theme logic unchanged. Tests added manager light regression, manager-vs-owner dark computed parity across all manager pages, and fixture coverage for the hardened classes + row hover.
+
+| Command | Result |
+| --- | --- |
+| `node --test tests/unit/*.test.mjs` | PASS — exit 0, 80/80 |
+| `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 58/58 |
+| `node tests/run-e2e.mjs panther-phases workflow filters owner-dashboard owner-dashboard-click owner-theme` | PASS — exit 0, 137 passed |
