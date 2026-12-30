@@ -138,6 +138,83 @@ test.describe("Project Creation", () => {
     await expect(page.locator(".flash--success")).toContainText("created");
   });
 
+  test("Owner supervisor manager reveals commission fields, saves, and can switch to owner", async ({ page }) => {
+    await login(page, USERS.owner);
+    await page.goto("/admin/projects/new");
+    await page.waitForLoadState("networkidle");
+
+    await expect(page.locator("#commissionGroup")).toBeHidden();
+    const managerValue = await page
+      .locator("#supervisor option")
+      .filter({ hasText: "Test Admin" })
+      .getAttribute("value");
+    expect(managerValue).toBeTruthy();
+
+    await page.selectOption("#supervisor", managerValue);
+    await expect(page.locator("#commissionGroup")).toBeVisible();
+    await expect(page.locator("#commissionRateValue")).toBeVisible();
+    await expect(page.locator("#editorSelectGroup")).toBeHidden();
+
+    await page.check('input[name="clientMode"][value="new"]');
+    await page.fill("#clientName", "Supervisor UI Client");
+    await page.fill("#projectName", "Supervisor UI Fixed Project");
+    await page.fill("#projectFilesLink", "https://drive.google.com/supervisor-fixed");
+    await page.selectOption("#commissionRateType", "fixed");
+    await page.fill("#commissionRateValue", "750");
+    await Promise.all([
+      page.waitForURL(/\/admin\/projects\/[a-f0-9]{24}$/),
+      page.locator("form.admin-form button[type=submit]").click(),
+    ]);
+    await expect(page.locator(".flash--success")).toContainText("created");
+    await expect(page.locator("body")).toContainText("Manager Commission");
+    await expect(page.locator("body")).toContainText("Fixed amount — ₹750.00");
+    await expect(page.locator("body")).toContainText("Test Admin");
+
+    await page.goto(page.url() + "/edit");
+    await page.waitForLoadState("networkidle");
+    await expect(page.locator("#supervisor")).toHaveValue(managerValue);
+    await expect(page.locator("#commissionGroup")).toBeVisible();
+    await expect(page.locator("#commissionRateValue")).toHaveValue("750");
+    await expect(page.locator("#editorSelectGroup")).toBeHidden();
+    await expect(page.locator("#editorAmountGroup")).toBeHidden();
+
+    await page.selectOption("#supervisor", "owner");
+    await expect(page.locator("#commissionGroup")).toBeHidden();
+    await expect(page.locator("#editorSelectGroup")).toBeVisible();
+    await expect(page.locator("#editorAmountGroup")).toBeVisible();
+
+    await Promise.all([
+      page.waitForURL(/\/admin\/projects\/[a-f0-9]{24}$/),
+      page.locator("form.admin-form button[type=submit]").click(),
+    ]);
+    await expect(page.locator(".flash--success")).toContainText("updated");
+    await expect(page.locator("body")).toContainText("No Manager attributed");
+    await expect(page.locator("body")).toContainText("Commission history");
+  });
+
+  test("Owner supervises directly hides commission fields and saves", async ({ page }) => {
+    await login(page, USERS.owner);
+    await page.goto("/admin/projects/new");
+    await page.waitForLoadState("networkidle");
+
+    await expect(page.locator("#supervisor")).toHaveValue("owner");
+    await expect(page.locator("#commissionGroup")).toBeHidden();
+    await expect(page.locator("#editorSelectGroup")).toBeVisible();
+    await expect(page.locator("#editorAmountGroup")).toBeVisible();
+
+    await page.check('input[name="clientMode"][value="new"]');
+    await page.fill("#clientName", "Owner Supervises UI Client");
+    await page.fill("#projectName", "Owner Supervises UI Project");
+    await page.fill("#projectFilesLink", "https://drive.google.com/owner-supervises");
+    await Promise.all([
+      page.waitForURL(/\/admin\/projects\/[a-f0-9]{24}$/),
+      page.locator("form.admin-form button[type=submit]").click(),
+    ]);
+    await expect(page.locator(".flash--success")).toContainText("created");
+    await expect(page.locator("body")).toContainText("Owner → Editor");
+    await expect(page.locator("body")).toContainText("No Manager attributed");
+  });
+
   test("Project name required", async ({ page }) => {
     await login(page, USERS.admin);
     await page.goto("/admin/projects/new");

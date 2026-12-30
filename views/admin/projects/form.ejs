@@ -19,6 +19,23 @@
 .combobox-toggle:hover { color: var(--text); }
 </style>
 
+<%
+  var isOwner = currentUser.role === "owner";
+  var currentSupervisorId = project
+    ? String(
+        (project.manager && project.manager._id) || project.manager ||
+        (project.ownerAdmin && project.ownerAdmin._id) || project.ownerAdmin || ""
+      )
+    : "";
+  var supervisorIsManager = currentSupervisorId !== "";
+  var existingCommission = (project && project.managerCommission) || {};
+  var existingRateType = existingCommission.rateType === "percentage" ? "percentage" : "fixed";
+  var existingRateValue =
+    existingCommission.rateValue !== null && existingCommission.rateValue !== undefined
+      ? existingCommission.rateValue
+      : "";
+%>
+
 <section class="admin-page-head">
   <div>
     <p class="eyebrow">Project management</p>
@@ -106,48 +123,35 @@
       <p class="form-help">Short projects have quick turnarounds; Long projects have extended timelines.</p>
     </div>
 
-    <% if (currentUser.role === "owner" && mode === "create") { %>
+    <% if (isOwner) { %>
     <div class="form-group">
-      <label>Assignment Type</label>
-      <div style="display:flex;gap:16px;flex-wrap:wrap;padding:8px 0">
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
-          <input type="radio" name="ownerAssignment" value="" checked onchange="toggleOwnerAssignment()" /> Standard (no assignment)
-        </label>
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
-          <input type="radio" name="ownerAssignment" value="admin" onchange="toggleOwnerAssignment()" /> Assign to Manager
-        </label>
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
-          <input type="radio" name="ownerAssignment" value="direct" onchange="toggleOwnerAssignment()" /> Assign directly to Editor
-        </label>
-      </div>
-    </div>
-
-    <div class="form-group" id="ownerAdminGroup" style="display:none">
-      <label for="ownerAdmin">Select Manager</label>
-      <select id="ownerAdmin" name="ownerAdmin">
-        <option value="">— Select Manager —</option>
+      <label for="supervisor">Who's gonna supervise the editor?</label>
+      <select id="supervisor" name="supervisor" onchange="toggleSupervisor()">
+        <option value="owner" <%= supervisorIsManager ? "" : "selected" %>>Owner supervises directly</option>
         <% (admins || []).forEach(function(admin) { %>
-          <option value="<%= admin._id %>"><%= admin.name %> (<%= admin.email %>)</option>
+          <option value="<%= admin._id %>" <%= currentSupervisorId === String(admin._id) ? "selected" : "" %>><%= admin.name %> (<%= admin.email %>)</option>
         <% }) %>
       </select>
-      <p class="form-help">The Manager will assign an editor and manage this project.</p>
+      <p class="form-help">Pick a Manager to supervise the editor and set their commission. Choosing the Owner keeps the Owner in charge of the editor and payment.</p>
     </div>
 
-    <div class="form-group" id="editorPayerGroup">
-      <label>Editor Payment Responsibility</label>
-      <div style="display:flex;gap:16px;flex-wrap:wrap;padding:8px 0">
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
-          <input type="radio" name="editorPayer" value="owner" checked /> Owner pays the Editor
-        </label>
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
-          <input type="radio" id="managerPayerRadio" name="editorPayer" value="manager" disabled /> Assigned Manager pays the Editor
-        </label>
+    <div id="commissionGroup" style="<%= supervisorIsManager ? '' : 'display:none' %>">
+      <div class="form-group">
+        <label for="commissionRateType">Manager Commission Type</label>
+        <select id="commissionRateType" name="commissionRateType">
+          <option value="fixed" <%= existingRateType === "fixed" ? "selected" : "" %>>Fixed amount (₹)</option>
+          <option value="percentage" <%= existingRateType === "percentage" ? "selected" : "" %>>Percentage (%)</option>
+        </select>
       </div>
-      <p class="form-help">If a Manager is responsible, only that assigned Manager or the Owner can mark the Editor payment as paid. Choosing a Manager requires "Assign to Manager" with an active Manager selected.</p>
+      <div class="form-group">
+        <label for="commissionRateValue">Commission Value</label>
+        <input id="commissionRateValue" name="commissionRateValue" type="number" min="0" step="0.01" value="<%= existingRateValue %>" />
+        <p class="form-help">Fixed records a confirmed amount; percentage is saved as a pending rate.</p>
+      </div>
     </div>
     <% } %>
 
-    <div class="form-group" id="editorSelectGroup" style="<%= currentUser.role === 'owner' && mode === 'create' ? 'display:none' : '' %>">
+    <div class="form-group" id="editorSelectGroup" style="<%= isOwner && supervisorIsManager ? 'display:none' : '' %>">
       <label for="assignedEditor">Assign Editor</label>
       <select id="assignedEditor" name="assignedEditor">
         <option value="">— Unassigned —</option>
@@ -171,13 +175,13 @@
       <p class="form-help">Amount charged to the client.</p>
     </div>
     <% if (mode === "create") { %>
-    <div class="form-group" id="editorAmountGroup" style="display:none">
+    <div class="form-group" id="editorAmountGroup" style="<%= supervisorIsManager ? 'display:none' : '' %>">
       <label for="editorAmount">Editor Amount (₹) *</label>
       <input id="editorAmount" name="editorAmount" type="number" min="0" step="0.01" placeholder="e.g. 3000" />
       <p class="form-help">Amount to be paid to the editor for this project. Independent of the client amount.</p>
     </div>
-    <% } else if (project?.ownerAssignment === "direct") { %>
-    <div class="form-group">
+    <% } else { %>
+    <div class="form-group" id="editorAmountGroup" style="<%= supervisorIsManager ? 'display:none' : '' %>">
       <label for="editorAmount">Editor Amount (₹)</label>
       <input id="editorAmount" name="editorAmount" type="number" min="0" step="0.01" value="<%= project?.editorAmount || project?.payment?.editorAmount || "" %>" <%= project?.payment?.editor?.status === "paid" ? "readonly" : "" %> />
       <p class="form-help"><%= project?.payment?.editor?.status === "paid" ? "Already paid. Cannot be changed." : "Amount to be paid to the editor for this project." %></p>
@@ -505,10 +509,7 @@ function toggleClientMode() {
   if (!editorSelect || !fieldInput) return;
 
   editorSelect.addEventListener('change', function () {
-    var assignmentType = '';
-    var radios = document.querySelectorAll('input[name="ownerAssignment"]');
-    radios.forEach(function(r) { if (r.checked) assignmentType = r.value; });
-    syncEditorAmountRequired(assignmentType);
+    syncEditorAmountRequired();
     // Only auto-populate when the field is empty (never overwrite an existing/overridden value)
     if (fieldInput.value && String(fieldInput.value).trim() !== '') return;
     var selected = editorSelect.options[editorSelect.selectedIndex];
@@ -517,45 +518,52 @@ function toggleClientMode() {
   });
 })();
 
-// ── Owner assignment toggle ──
+// ── Owner supervisor + commission toggle ──
 
-function syncEditorAmountRequired(assignmentType) {
+function supervisorIsManagerSelected() {
+  var sel = document.getElementById('supervisor');
+  return !!(sel && sel.value && sel.value !== 'owner');
+}
+
+function syncEditorAmountRequired() {
   var input = document.getElementById('editorAmount');
   if (!input) return;
+  var ownerForm = !!document.getElementById('supervisor');
   var editorSelect = document.getElementById('assignedEditor');
   var editorChosen = editorSelect && String(editorSelect.value || '').trim() !== '';
-  input.required = assignmentType === 'direct' && editorChosen;
+  input.required = ownerForm && !supervisorIsManagerSelected() && editorChosen;
 }
 
-function toggleOwnerAssignment() {
-  var radios = document.querySelectorAll('input[name="ownerAssignment"]');
-  var selected;
-  radios.forEach(function(r) { if (r.checked) selected = r.value; });
+function toggleSupervisor() {
+  var ownerForm = !!document.getElementById('supervisor');
+  var managerMode = ownerForm && supervisorIsManagerSelected();
 
-  var adminGroup = document.getElementById('ownerAdminGroup');
+  var commissionGroup = document.getElementById('commissionGroup');
   var editorGroup = document.getElementById('editorSelectGroup');
   var editorAmountGroup = document.getElementById('editorAmountGroup');
+  var editorSelect = document.getElementById('assignedEditor');
+  var editorAmount = document.getElementById('editorAmount');
+  var rateType = document.getElementById('commissionRateType');
+  var rateValue = document.getElementById('commissionRateValue');
 
-  if (adminGroup) adminGroup.style.display = selected === 'admin' ? '' : 'none';
-  if (editorGroup) editorGroup.style.display = selected === 'direct' ? '' : (selected === '' ? '' : 'none');
-  if (editorAmountGroup) editorAmountGroup.style.display = selected === 'direct' ? '' : 'none';
+  if (commissionGroup) commissionGroup.style.display = managerMode ? '' : 'none';
+  if (editorGroup) editorGroup.style.display = managerMode ? 'none' : '';
+  if (editorAmountGroup) editorAmountGroup.style.display = managerMode ? 'none' : '';
 
-  // Editor payment responsibility can only be delegated to a Manager when the
-  // project is explicitly assigned to a Manager.
-  var managerPayerRadio = document.getElementById('managerPayerRadio');
-  if (managerPayerRadio) {
-    if (selected !== 'admin') {
-      managerPayerRadio.checked = false;
-      var ownerPayerRadio = document.querySelector('input[name="editorPayer"][value="owner"]');
-      if (ownerPayerRadio) ownerPayerRadio.checked = true;
-      managerPayerRadio.disabled = true;
-    } else {
-      managerPayerRadio.disabled = false;
-    }
+  // Disable hidden controls so they are not submitted and existing values are
+  // preserved when an owner switches supervisor without touching other fields.
+  if (ownerForm) {
+    if (editorSelect) editorSelect.disabled = managerMode;
+    if (editorAmount) editorAmount.disabled = managerMode;
   }
-  syncEditorAmountRequired(selected);
+  if (rateType) rateType.disabled = !managerMode;
+  if (rateValue) {
+    rateValue.disabled = !managerMode;
+    rateValue.required = managerMode;
+  }
+  syncEditorAmountRequired();
 }
-<%= (currentUser.role === 'owner' && mode === 'create') ? 'toggleOwnerAssignment();' : '' %>
+<% if (isOwner) { %>toggleSupervisor();<% } %>
 </script>
 
 <%- include("../partials/layout-end") %>

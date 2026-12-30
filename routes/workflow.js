@@ -8,6 +8,7 @@ import { Tutorial } from "../models/Tutorial.js";
 import { requireDb } from "../middleware/requireDb.js";
 import { requireAuth, requireAdmin, requireEditor } from "../middleware/auth.js";
 import { normalizeField, normalizeProjectType, normalizeQuery, parsePage, paginate, pageHref, startOfIstDay } from "../utils/admin.js";
+import { applyCommission, CommissionError, normalizeCommissionInput } from "../utils/commission.js";
 import {
   evaluateEditorPaymentPermission,
   getCommissionState,
@@ -117,9 +118,9 @@ workflowRouter.post(
         dueDate,
         notes,
         paymentAmount,
-        ownerAssignment,
-        ownerAdmin,
-        editorPayer,
+        supervisor,
+        commissionRateType,
+        commissionRateValue,
         clientAmount,
         editorAmount,
         clientMode,
@@ -164,33 +165,43 @@ workflowRouter.post(
         ? normalizeField(field)
         : (editorSpecialization ? normalizeField(editorSpecialization) : "");
 
-      const isOwnerAssignAdmin = ownerAssignment === "admin";
-      const isOwnerAssignDirect = ownerAssignment === "direct";
-
-      // Manager attribution and payer responsibility are Owner-only decisions.
-      // A deactivated Manager can never receive a new assignment.
+      // Supervisor and commission are Owner-only decisions. Picking an active
+      // Manager means the Manager supervises (and pays) the Editor; otherwise
+      // the Owner supervises directly.
+      const supervisorRaw = String(supervisor ?? "").trim();
+      const ownerSupervisesDirect =
+        req.user.role === "owner" && (supervisorRaw === "" || supervisorRaw === "owner");
+      const ownerAssignsManager =
+        req.user.role === "owner" && supervisorRaw !== "" && supervisorRaw !== "owner";
       let selectedManagerId = "";
-      if (req.user.role === "owner" && isOwnerAssignAdmin && ownerAdmin) {
-        if (!mongoose.isValidObjectId(ownerAdmin)) {
+      let selectedManager = null;
+
+      if (ownerAssignsManager) {
+        if (!mongoose.isValidObjectId(supervisorRaw)) {
           req.flash("error", "Invalid Manager selection.");
           return res.redirect("/admin/projects/new");
         }
-        const manager = await User.findOne({ _id: ownerAdmin, role: "admin", isActive: true });
-        if (!manager) {
+        selectedManager = await User.findOne({ _id: supervisorRaw, role: "admin", isActive: true });
+        if (!selectedManager) {
           req.flash("error", "Selected Manager is inactive or no longer available.");
           return res.redirect("/admin/projects/new");
         }
-        selectedManagerId = String(manager._id);
+        selectedManagerId = String(selectedManager._id);
+        try {
+          normalizeCommissionInput(
+            { rateType: commissionRateType, rateValue: commissionRateValue },
+            { formMode: true },
+          );
+        } catch (err) {
+          if (!(err instanceof CommissionError)) throw err;
+          req.flash("error", err.message);
+          return res.redirect("/admin/projects/new");
+        }
       }
 
-      const wantsManagerResponsibility = req.user.role === "owner" && editorPayer === "manager";
-      if (wantsManagerResponsibility && !selectedManagerId) {
-        req.flash("error", "Select an active Manager before assigning Editor payment responsibility to a Manager.");
-        return res.redirect("/admin/projects/new");
-      }
-      const responsiblePayer = wantsManagerResponsibility ? "manager" : "owner";
+      const responsiblePayer = ownerAssignsManager ? "manager" : "owner";
 
-      if (req.user.role === "owner" && isOwnerAssignDirect && assignedEditor) {
+      if (ownerSupervisesDirect && assignedEditor) {
         const eaInput = String(editorAmount ?? "").trim();
         if (eaInput === "" || isNaN(Number(editorAmount)) || Number(editorAmount) < 0) {
           req.flash("error", "Editor Amount is required when assigning directly to an editor.");
@@ -200,7 +211,7 @@ workflowRouter.post(
 
       const ca = Number(clientAmount || paymentAmount) || 0;
       const ea = req.user.role === "owner"
-        ? (isOwnerAssignDirect ? (Number(editorAmount) || 0) : 0)
+        ? (ownerSupervisesDirect ? (Number(editorAmount) || 0) : 0)
         : (Number(editorAmount) || 0);
       const paymentData = {
         amount: ca,
@@ -239,7 +250,7 @@ workflowRouter.post(
         clientRef: client._id,
         projectName: projectName.trim(),
         type: normalizeProjectType(type),
-        assignedEditor: isOwnerAssignDirect && assignedEditor ? assignedEditor : (assignedEditor || null),
+        assignedEditor: ownerSupervisesDirect && assignedEditor ? assignedEditor : (assignedEditor || null),
         field: projectField,
         assetsFolderLink: String(assetsFolderLink || "").trim(),
         projectFilesLink: String(projectFilesLink || "").trim(),
@@ -249,12 +260,21 @@ workflowRouter.post(
         notes: String(notes || "").trim(),
         payment: paymentData,
         editorAmount: ea,
-        status: isOwnerAssignDirect && assignedEditor ? "assigned" : "pending_assignment",
-        ownerAssignment: req.user.role === "owner" ? (ownerAssignment || null) : null,
+        status: ownerSupervisesDirect && assignedEditor ? "assigned" : "pending_assignment",
+        ownerAssignment: req.user.role === "owner" ? (ownerAssignsManager ? "admin" : "direct") : null,
         manager: selectedManagerId || null,
         ownerAdmin: selectedManagerId || null,
         createdBy: req.user._id,
       });
+
+      if (ownerAssignsManager) {
+        applyCommission(
+          project,
+          { rateType: commissionRateType, rateValue: commissionRateValue },
+          req.user._id,
+          { formMode: true },
+        );
+      }
 
       client.projects.push(project._id);
       await client.save();
@@ -268,12 +288,12 @@ workflowRouter.post(
         notes: `Project created by ${req.user.name}`,
       });
 
-      if (assignedEditor && !isOwnerAssignAdmin) {
+      if (assignedEditor && !ownerAssignsManager) {
         const editor = await User.findById(assignedEditor);
         if (editor) {
           project.assignedEditor = editor._id;
           project.status = "assigned";
-          const assignNote = isOwnerAssignDirect
+          const assignNote = ownerSupervisesDirect
             ? `Assigned directly to ${editor.name}`
             : `Assigned to ${editor.name}`;
           project.activityTimeline.push({
@@ -288,18 +308,15 @@ workflowRouter.post(
         }
       }
 
-      if (isOwnerAssignAdmin && ownerAdmin) {
-        const admin = await User.findById(ownerAdmin);
-        if (admin) {
-          project.activityTimeline.push({
-            action: "Project Created",
-            user: req.user._id,
-            userName: req.user.name,
-            previousStatus: "",
-            newStatus: "pending_assignment",
-            notes: `Assigned to Manager ${admin.name} for editor assignment`,
-          });
-        }
+      if (ownerAssignsManager && selectedManager) {
+        project.activityTimeline.push({
+          action: "Project Created",
+          user: req.user._id,
+          userName: req.user.name,
+          previousStatus: "",
+          newStatus: "pending_assignment",
+          notes: `Assigned to Manager ${selectedManager.name} for editor assignment`,
+        });
       }
 
       await project.save();
@@ -882,7 +899,41 @@ workflowRouter.post(
         clientAmount,
         editorAmount,
         assignedEditor,
+        supervisor,
+        commissionRateType,
+        commissionRateValue,
       } = req.body;
+
+      // Owner-only supervisor + commission update. Admin edits ignore these
+      // fields entirely. Legacy ownerAssignment:null counts as owner-direct.
+      let supervisorPlan = null;
+      if (req.user.role === "owner") {
+        const supervisorRaw = String(supervisor ?? "").trim();
+        if (supervisorRaw === "" || supervisorRaw === "owner") {
+          supervisorPlan = { manager: null };
+        } else {
+          if (!mongoose.isValidObjectId(supervisorRaw)) {
+            req.flash("error", "Invalid Manager selection.");
+            return res.redirect(`/admin/projects/${id}/edit`);
+          }
+          const manager = await User.findOne({ _id: supervisorRaw, role: "admin", isActive: true });
+          if (!manager) {
+            req.flash("error", "Selected Manager is inactive or no longer available.");
+            return res.redirect(`/admin/projects/${id}/edit`);
+          }
+          try {
+            normalizeCommissionInput(
+              { rateType: commissionRateType, rateValue: commissionRateValue },
+              { formMode: true },
+            );
+          } catch (err) {
+            if (!(err instanceof CommissionError)) throw err;
+            req.flash("error", err.message);
+            return res.redirect(`/admin/projects/${id}/edit`);
+          }
+          supervisorPlan = { manager };
+        }
+      }
 
       const canEditDetails = req.user.role === "owner" || req.user.role === "admin" || !project.ownerAssignment;
 
@@ -912,6 +963,35 @@ workflowRouter.post(
       } else {
         // Backward compatibility: legacy projects without a type default to "Short"
         project.type = project.type || "Short";
+      }
+
+      if (supervisorPlan) {
+        if (supervisorPlan.manager) {
+          const managerId = String(supervisorPlan.manager._id);
+          project.manager = managerId;
+          project.ownerAdmin = managerId;
+          project.ownerAssignment = "admin";
+          project.payment.editor.responsiblePayer = "manager";
+          project.payment.editor.responsibleManager = managerId;
+          try {
+            applyCommission(
+              project,
+              { rateType: commissionRateType, rateValue: commissionRateValue },
+              req.user._id,
+              { formMode: true },
+            );
+          } catch (err) {
+            if (!(err instanceof CommissionError)) throw err;
+            req.flash("error", err.message);
+            return res.redirect(`/admin/projects/${id}/edit`);
+          }
+        } else {
+          project.manager = null;
+          project.ownerAdmin = null;
+          project.ownerAssignment = "direct";
+          project.payment.editor.responsiblePayer = "owner";
+          project.payment.editor.responsibleManager = null;
+        }
       }
 
       if (!isPayoutPaid(project, "editor")) {

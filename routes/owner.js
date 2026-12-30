@@ -12,6 +12,7 @@ import {
   getCommissionState,
 } from "../utils/financials.js";
 import { normalizeQuery } from "../utils/admin.js";
+import { applyCommission, CommissionError } from "../utils/commission.js";
 import {
   formatStatus,
   getDashboardCounts,
@@ -494,47 +495,7 @@ ownerRouter.post("/projects/:id/commission", requireOwner, async (req, res) => {
     const project = await Project.findById(id);
     if (!project) return res.status(404).json({ error: "Project not found." });
 
-    const rateType = ["unconfirmed", "fixed", "percentage"].includes(req.body?.rateType)
-      ? req.body.rateType
-      : "unconfirmed";
-    const rateValueRaw = String(req.body?.rateValue ?? "").trim();
-    const rateValue = rateValueRaw === "" ? null : Number(rateValueRaw);
-    const amountRaw = String(req.body?.amount ?? "").trim();
-    const amount = amountRaw === "" ? null : Number(amountRaw);
-    const amountConfirmed = req.body?.amountConfirmed === "on" || req.body?.amountConfirmed === "true";
-    const note = normalizeQuery(req.body?.note);
-
-    if (rateValue !== null && (!Number.isFinite(rateValue) || rateValue < 0)) {
-      return res.status(400).json({ error: "Rate value must be a non-negative number." });
-    }
-    if (amount !== null && (!Number.isFinite(amount) || amount < 0)) {
-      return res.status(400).json({ error: "Commission amount must be a non-negative number." });
-    }
-    if (amount !== null && !amountConfirmed) {
-      return res.status(400).json({ error: "Confirm the explicit commission amount before saving it." });
-    }
-    if (project.managerCommission?.status === "paid" && amount !== null && Number(amount) !== Number(project.managerCommission.amount)) {
-      return res.status(409).json({ error: "Commission is already paid and its amount cannot be changed." });
-    }
-
-    const managerId = project.manager || project.ownerAdmin || null;
-    project.managerCommission = project.managerCommission || {};
-    project.managerCommission.manager = managerId;
-    project.managerCommission.rateType = rateType;
-    project.managerCommission.rateValue = rateValue;
-    project.managerCommission.amount = amountConfirmed ? amount : null;
-    project.managerCommission.amountConfirmed = amountConfirmed && amount !== null;
-    project.managerCommission.note = note;
-    project.managerCommission.history = project.managerCommission.history || [];
-    project.managerCommission.history.push({
-      action: amountConfirmed ? "recorded" : "configured",
-      amount: amountConfirmed ? amount : null,
-      rateType,
-      rateValue,
-      note,
-      recordedBy: req.user._id,
-      recordedAt: new Date(),
-    });
+    applyCommission(project, req.body || {}, req.user._id);
 
     await project.save();
 
@@ -544,6 +505,9 @@ ownerRouter.post("/projects/:id/commission", requireOwner, async (req, res) => {
     req.flash("success", "Commission configuration saved.");
     return res.redirect(`/admin/projects/${id}`);
   } catch (err) {
+    if (err instanceof CommissionError) {
+      return res.status(err.status).json({ error: err.message });
+    }
     console.error("Commission update error:", err);
     return res.status(500).json({ error: "Could not save commission configuration." });
   }

@@ -308,9 +308,9 @@ async function main() {
           projectName: "Deactivated Manager Assignment",
           type: "Short",
           projectFilesLink: "https://drive.google.com/files",
-          ownerAssignment: "admin",
-          ownerAdmin: String(deactivated._id),
-          editorPayer: "manager",
+          supervisor: String(deactivated._id),
+          commissionRateType: "fixed",
+          commissionRateValue: "100",
           clientAmount: "1000",
         },
       });
@@ -347,9 +347,9 @@ async function main() {
           projectName: "Owner Created Manager Payer",
           type: "Short",
           projectFilesLink: "https://drive.google.com/files",
-          ownerAssignment: "admin",
-          ownerAdmin: String(managerA._id),
-          editorPayer: "manager",
+          supervisor: String(managerA._id),
+          commissionRateType: "fixed",
+          commissionRateValue: "500",
           clientAmount: "4000",
         },
       });
@@ -359,8 +359,210 @@ async function main() {
       const project = await Project.findById(location.split("/").pop());
       assert.equal(String(project.manager), String(managerA._id));
       assert.equal(String(project.ownerAdmin), String(managerA._id));
+      assert.equal(project.ownerAssignment, "admin");
       assert.equal(project.payment.editor.responsiblePayer, "manager");
       assert.equal(String(project.payment.editor.responsibleManager), String(managerA._id));
+      assert.equal(String(project.managerCommission.manager), String(managerA._id));
+      assert.equal(project.managerCommission.rateType, "fixed");
+      assert.equal(project.managerCommission.rateValue, 500);
+      assert.equal(project.managerCommission.amount, 500);
+      assert.equal(project.managerCommission.amountConfirmed, true);
+      assert.equal(project.managerCommission.status, "pending");
+      assert.ok(project.managerCommission.history.length >= 1);
+      // Keep later financial-baseline assertions isolated from this fixture.
+      await Project.deleteOne({ _id: project._id });
+    });
+
+    await check("Owner supervisor without commission is rejected", async () => {
+      const before = await Project.countDocuments({ projectName: "Supervisor Missing Commission" });
+      const res = await request(ownerCookie, "/admin/projects", {
+        method: "POST",
+        form: {
+          clientMode: "existing",
+          clientId: String(client._id),
+          clientName: client.name,
+          projectName: "Supervisor Missing Commission",
+          type: "Short",
+          projectFilesLink: "https://drive.google.com/files",
+          supervisor: String(managerA._id),
+          clientAmount: "1000",
+        },
+      });
+      assert.equal(res.status, 302);
+      assert.equal(res.headers.get("location"), "/admin/projects/new");
+      assert.equal(await Project.countDocuments({ projectName: "Supervisor Missing Commission" }), before);
+    });
+
+    await check("Owner supervisor with unknown commission rate is rejected", async () => {
+      const before = await Project.countDocuments({ projectName: "Supervisor Bad Rate" });
+      const res = await request(ownerCookie, "/admin/projects", {
+        method: "POST",
+        form: {
+          clientMode: "existing",
+          clientId: String(client._id),
+          clientName: client.name,
+          projectName: "Supervisor Bad Rate",
+          type: "Short",
+          projectFilesLink: "https://drive.google.com/files",
+          supervisor: String(managerA._id),
+          commissionRateType: "bogus",
+          commissionRateValue: "10",
+          clientAmount: "1000",
+        },
+      });
+      assert.equal(res.status, 302);
+      assert.equal(res.headers.get("location"), "/admin/projects/new");
+      assert.equal(await Project.countDocuments({ projectName: "Supervisor Bad Rate" }), before);
+    });
+
+    await check("Owner choosing no manager ignores submitted commission input", async () => {
+      const res = await request(ownerCookie, "/admin/projects", {
+        method: "POST",
+        form: {
+          clientMode: "existing",
+          clientId: String(client._id),
+          clientName: client.name,
+          projectName: "Owner Supervises Direct",
+          type: "Short",
+          projectFilesLink: "https://drive.google.com/files",
+          supervisor: "owner",
+          commissionRateType: "fixed",
+          commissionRateValue: "999",
+          clientAmount: "1500",
+        },
+      });
+      assert.equal(res.status, 302);
+      const location = res.headers.get("location");
+      assert.match(location, /^\/admin\/projects\/[a-f0-9]{24}$/);
+      const project = await Project.findById(location.split("/").pop());
+      assert.equal(project.manager, null);
+      assert.equal(project.ownerAdmin, null);
+      assert.equal(project.ownerAssignment, "direct");
+      assert.equal(project.payment.editor.responsiblePayer, "owner");
+      assert.equal(project.payment.editor.responsibleManager, null);
+      assert.equal(project.managerCommission.amountConfirmed, false);
+      assert.equal(project.managerCommission.amount, null);
+      assert.equal(project.managerCommission.history.length, 0);
+    });
+
+    let percentageProjectId = null;
+    await check("Owner supervisor with percentage saves pending rate without an amount", async () => {
+      const res = await request(ownerCookie, "/admin/projects", {
+        method: "POST",
+        form: {
+          clientMode: "existing",
+          clientId: String(client._id),
+          clientName: client.name,
+          projectName: "Owner Supervises Percentage",
+          type: "Short",
+          projectFilesLink: "https://drive.google.com/files",
+          supervisor: String(managerB._id),
+          commissionRateType: "percentage",
+          commissionRateValue: "12.5",
+          clientAmount: "2000",
+        },
+      });
+      assert.equal(res.status, 302);
+      const location = res.headers.get("location");
+      assert.match(location, /^\/admin\/projects\/[a-f0-9]{24}$/);
+      percentageProjectId = location.split("/").pop();
+      const project = await Project.findById(percentageProjectId);
+      assert.equal(String(project.manager), String(managerB._id));
+      assert.equal(String(project.ownerAdmin), String(managerB._id));
+      assert.equal(project.ownerAssignment, "admin");
+      assert.equal(project.payment.editor.responsiblePayer, "manager");
+      assert.equal(String(project.payment.editor.responsibleManager), String(managerB._id));
+      assert.equal(project.managerCommission.rateType, "percentage");
+      assert.equal(project.managerCommission.rateValue, 12.5);
+      assert.equal(project.managerCommission.amount, null);
+      assert.equal(project.managerCommission.amountConfirmed, false);
+      assert.equal(project.managerCommission.status, "pending");
+    });
+
+    await check("Non-owner cannot set supervisor or commission on project", async () => {
+      const res = await request(adminACookie, "/admin/projects", {
+        method: "POST",
+        form: {
+          clientMode: "existing",
+          clientId: String(client._id),
+          clientName: client.name,
+          projectName: "Admin Ignores Supervisor",
+          type: "Short",
+          projectFilesLink: "https://drive.google.com/files",
+          supervisor: String(managerA._id),
+          commissionRateType: "fixed",
+          commissionRateValue: "900",
+          clientAmount: "1200",
+        },
+      });
+      assert.equal(res.status, 302);
+      const location = res.headers.get("location");
+      assert.match(location, /^\/admin\/projects\/[a-f0-9]{24}$/);
+      const project = await Project.findById(location.split("/").pop());
+      assert.equal(project.manager, null);
+      assert.equal(project.ownerAdmin, null);
+      assert.equal(project.ownerAssignment, null);
+      assert.equal(project.payment.editor.responsiblePayer, "owner");
+      assert.equal(project.managerCommission.amountConfirmed, false);
+      assert.equal(project.managerCommission.history.length, 0);
+    });
+
+    await check("Owner edit can change supervisor and commission while keeping history", async () => {
+      assert.ok(percentageProjectId);
+      const historyBefore = (await Project.findById(percentageProjectId)).managerCommission.history.length;
+
+      // Switch to owner-supervised: manager fields clear, history stays.
+      const resOwner = await request(ownerCookie, `/admin/projects/${percentageProjectId}/edit`, {
+        method: "POST",
+        form: {
+          clientName: client.name,
+          projectName: "Owner Supervises Percentage",
+          type: "Short",
+          projectFilesLink: "https://drive.google.com/files",
+          supervisor: "owner",
+          commissionRateType: "fixed",
+          commissionRateValue: "123",
+        },
+      });
+      assert.equal(resOwner.status, 302);
+      assert.equal(resOwner.headers.get("location"), `/admin/projects/${percentageProjectId}`);
+      const direct = await Project.findById(percentageProjectId);
+      assert.equal(direct.manager, null);
+      assert.equal(direct.ownerAdmin, null);
+      assert.equal(direct.ownerAssignment, "direct");
+      assert.equal(direct.payment.editor.responsiblePayer, "owner");
+      assert.equal(direct.payment.editor.responsibleManager, null);
+      assert.equal(direct.managerCommission.history.length, historyBefore);
+
+      // Switch to manager-supervised with a fixed commission.
+      const resManager = await request(ownerCookie, `/admin/projects/${percentageProjectId}/edit`, {
+        method: "POST",
+        form: {
+          clientName: client.name,
+          projectName: "Owner Supervises Percentage",
+          type: "Short",
+          projectFilesLink: "https://drive.google.com/files",
+          supervisor: String(managerA._id),
+          commissionRateType: "fixed",
+          commissionRateValue: "750",
+        },
+      });
+      assert.equal(resManager.status, 302);
+      assert.equal(resManager.headers.get("location"), `/admin/projects/${percentageProjectId}`);
+      const managed = await Project.findById(percentageProjectId);
+      assert.equal(String(managed.manager), String(managerA._id));
+      assert.equal(String(managed.ownerAdmin), String(managerA._id));
+      assert.equal(managed.ownerAssignment, "admin");
+      assert.equal(managed.payment.editor.responsiblePayer, "manager");
+      assert.equal(String(managed.payment.editor.responsibleManager), String(managerA._id));
+      assert.equal(managed.managerCommission.rateType, "fixed");
+      assert.equal(managed.managerCommission.rateValue, 750);
+      assert.equal(managed.managerCommission.amount, 750);
+      assert.equal(managed.managerCommission.amountConfirmed, true);
+      assert.equal(managed.managerCommission.status, "pending");
+      assert.equal(managed.managerCommission.history.length, historyBefore + 1);
+      // Keep later financial-baseline assertions isolated from this fixture.
+      await Project.deleteOne({ _id: percentageProjectId });
     });
 
     await check("Admin-created projects default Editor payment responsibility to Owner", async () => {

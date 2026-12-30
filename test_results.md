@@ -376,3 +376,24 @@ consistency, layout/overflow stability, reduced motion, owner-only isolation
 (manager/editor/public unchanged), interactions in both themes, mobile drawer in
 dark mode, 6-viewport screenshots both themes, 7 Owner pages dark-rendered.
 Screenshots: `tests/qa-screenshots/owner-theme/` (19 files). Not committed (per task).
+
+## Supervisor selector + manager commission — 2026-12-30
+
+Replaced the owner-only Assignment Type/Select Manager + editor-payer field with one
+"Who's gonna supervise the editor?" dropdown working on create and edit. Manager
+supervisor sets manager/ownerAdmin/responsibleManager + responsiblePayer=manager,
+ownerAssignment=admin, and reveals fixed/percentage commission controls (fixed:
+amount=rateValue confirmed; percentage: rate-only pending). Owner-supervises-direct
+clears manager fields, sets responsiblePayer=owner/direct, hides commission, and
+preserves commission history. Shared helper `utils/commission.js` backs both the
+existing `/commission` endpoint and form create/edit; protected files untouched.
+
+Files: `views/admin/projects/form.ejs`, `routes/workflow.js`, `routes/owner.js`,
+`utils/commission.js` (new), `tests/unit/managerCommission.test.mjs` (new),
+`tests/integration/pantherPhases.test.mjs`, `tests/workflow.spec.mjs`.
+
+| Command | Result |
+| --- | --- |
+| `node --test tests/unit/*.test.mjs` | PASS — exit 0, 69/69 |
+| `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 50/50 |
+| `node tests/run-e2e.mjs panther-phases workflow filters owner-dashboard owner-dashboard-click owner-theme` | PASS — exit 0, 128 passed |
