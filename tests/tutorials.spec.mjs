@@ -13,6 +13,7 @@ async function login(page, user) {
   await page.fill("input[name=password]", user.password);
   await page.click("button.btn--full");
   await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
 }
 
 async function loginViaRequest(page, user) {
@@ -28,11 +29,13 @@ async function createTutorial(page, { title, description, videoUrl }) {
   await login(page, USERS.admin);
   await page.goto("/admin/tutorials/new");
   await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
   await page.fill("#title", title);
   await page.fill("#description", description || "");
   await page.fill("#videoUrl", videoUrl);
   await page.click("form.admin-form button[type=submit]");
   await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
   await expect(page.locator(".flash--success")).toContainText("Tutorial created");
 }
 
@@ -40,11 +43,20 @@ function rowByName(page, title) {
   return page.locator("tbody tr", { hasText: title });
 }
 
+
+async function waitForSoftNav(page) {
+  await page.waitForFunction(
+    () => !document.documentElement.classList.contains("soft-nav-pending"),
+    { timeout: 15000 },
+  );
+}
+
 test.describe("Admin: Create", () => {
   test("admin creates a tutorial with any link; form has no optional fields", async ({ page }) => {
     await login(page, USERS.admin);
     await page.goto("/admin/tutorials/new");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
 
     await expect(page.locator("#category")).toHaveCount(0);
     await expect(page.locator("#thumbnailUrl")).toHaveCount(0);
@@ -56,6 +68,7 @@ test.describe("Admin: Create", () => {
     await page.fill("#videoUrl", "https://drive.google.com/drive/folders/abc123");
     await page.click("form.admin-form button[type=submit]");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator(".flash--success")).toContainText("Tutorial created");
 
     const row = rowByName(page, "Spec Drive Link");
@@ -74,11 +87,13 @@ test.describe("Admin: Edit", () => {
 
     await rowByName(page, "Spec Edit Tutorial").getByRole("link", { name: "Edit" }).click();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator("input[name=published]")).toHaveCount(0);
     await page.fill("#title", "Spec Edit Tutorial v2");
     await page.fill("#videoUrl", "https://www.notion.so/Renamed-Page-9876");
     await page.click("form.admin-form button[type=submit]");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator(".flash--success")).toContainText("Tutorial updated");
     await expect(rowByName(page, "Spec Edit Tutorial v2")).toHaveCount(1);
   });
@@ -94,6 +109,7 @@ test.describe("Admin: Delete", () => {
     page.on("dialog", (dialog) => dialog.accept());
     await rowByName(page, "Spec Delete Tutorial").getByRole("button", { name: "Delete" }).click();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator(".flash--success")).toContainText("Tutorial deleted");
     await expect(page.locator("tbody tr", { hasText: "Spec Delete Tutorial" })).toHaveCount(0);
   });
@@ -104,6 +120,7 @@ test.describe("Editor: Browse", () => {
     await login(page, USERS.editor);
     await page.goto("/editor/tutorials");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
 
     await expect(page.getByText("Getting Started with the Dashboard")).toBeVisible();
     await expect(page.getByText("Advanced Color Grading")).toBeVisible();
@@ -142,10 +159,12 @@ test.describe("Access control", () => {
   test("anonymous users are redirected to login", async ({ page }) => {
     await page.goto("/admin/tutorials");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     expect(page.url()).toContain("/login");
 
     await page.goto("/editor/tutorials");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     expect(page.url()).toContain("/login");
   });
 });

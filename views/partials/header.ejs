@@ -12,6 +12,9 @@
       <% if (currentUser.role === "owner" || currentUser.role === "admin") { %>
         <script src="/js/owner-theme.js" defer></script>
       <% } %>
+      <% if (currentUser.role === "owner" || currentUser.role === "admin" || currentUser.role === "editor") { %>
+        <script src="/js/soft-nav.js" defer></script>
+      <% } %>
     <% } %>
   </head>
   <body class="<%= currentUser && currentUser.role === "owner" ? "layout-owner" : currentUser && currentUser.role === "admin" ? "layout-manager" : "" %>" data-owner-theme="light"<%= currentUser ? ` data-role="${currentUser.role}" data-user-id="${currentUser.id}"` : "" %>>
@@ -99,7 +102,7 @@
         </div>
       </header>
 
-      <main class="container">
+      <main class="container"<% if (currentUser && currentUser.role === "editor") { %> id="main-content"<% } %>>
         <% if (flash?.success?.length) { %>
           <div class="flash flash--success">
             <%= flash.success[0] %>

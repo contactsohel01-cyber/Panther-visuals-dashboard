@@ -477,3 +477,14 @@ Diagnosed `demo1`: status `assigned`, owner-created, commission paid confirmed �
 | `node --test tests/unit/*.test.mjs` | PASS — exit 0, 81/81 |
 | `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 59/59 |
 | `node tests/run-e2e.mjs panther-phases workflow filters owner-dashboard owner-dashboard-click owner-theme` | PASS — exit 0, 137 passed |
+
+## Soft navigation across Owner/Manager/Editor — 2026-12-30
+
+Added `public/js/soft-nav.js` (PJAX for owner/admin `#main-content` `.admin-main` and editor header main `#main-content`): same-origin GET anchor interception, fetch with `X-Soft-Nav`, fallback full nav on errors/redirects/non-HTML/missing target, main swap + inline page script re-execution, title/top-nav/sidebar active sync, pushState/popstate, progress bar, `soft:nav` event; header/footer/theme/Socket.IO/notification controllers not re-initialized. Public/auth/client excluded. Added idempotency guard for projects-form document click listener. New `tests/soft-nav.spec.mjs` (6 tests) + integration markup assertions; wait-only helper (`waitForSoftNav`) added to specs that click GET links then wait for network idle (filters, owner-dashboard-click, workflow; plus editor-nav/client-workflow/notes/reopen/tutorials). Counts: unit 81/81, integration 59/59, required+soft-nav E2E 143 passed; extra editor/client specs 33 passed.
+
+| Command | Result |
+| --- | --- |
+| `node --test tests/unit/*.test.mjs` | PASS — exit 0, 81/81 |
+| `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 59/59 |
+| `node tests/run-e2e.mjs panther-phases workflow filters owner-dashboard owner-dashboard-click owner-theme soft-nav` | PASS — exit 0, 143 passed |
+| `node tests/run-e2e.mjs editor-nav client-workflow notes reopen tutorials` | PASS — exit 0, 33 passed |

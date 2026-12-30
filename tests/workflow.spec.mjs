@@ -13,6 +13,7 @@ async function openEditorTabWithCard(page, projectName) {
   for (const tab of ["assigned", "ongoing", "completed"]) {
     await page.goto(`/editor/projects?tab=${tab}`);
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     const card = page.locator(".project-card", { hasText: projectName }).first();
     if (await card.count()) return card;
   }
@@ -26,6 +27,15 @@ async function login(page, user) {
   await page.fill("input[name=password]", user.password);
   await page.click("button.btn--full");
   await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
+}
+
+
+async function waitForSoftNav(page) {
+  await page.waitForFunction(
+    () => !document.documentElement.classList.contains("soft-nav-pending"),
+    { timeout: 15000 },
+  );
 }
 
 test.describe("Authentication", () => {
@@ -52,6 +62,7 @@ test.describe("Authentication", () => {
     await page.fill("input[name=password]", "wrongpassword");
     await page.click("button.btn--full");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator(".flash--error")).toContainText("Invalid");
   });
 
@@ -61,6 +72,7 @@ test.describe("Authentication", () => {
     await page.fill("input[name=password]", USERS.inactive.password);
     await page.click("button.btn--full");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator(".flash--error")).toContainText("disabled");
   });
 
@@ -88,6 +100,7 @@ test.describe("Sidebar Navigation", () => {
     await login(page, USERS.owner);
     await page.goto("/admin/workspace");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     const text = await page.locator(".admin-sidebar").innerText();
     await expect(page.locator('.admin-sidebar__link[href="/admin/workspace"]')).toHaveCount(0);
     expect(text).toContain("Dashboard");
@@ -101,6 +114,7 @@ test.describe("Sidebar Navigation", () => {
     await login(page, USERS.admin);
     await page.goto("/admin/workspace");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     const text = await page.locator(".admin-sidebar").innerText();
     expect(text).not.toContain("Earnings");
     expect(text).toContain("Analytics");
@@ -113,6 +127,7 @@ test.describe("Project Creation", () => {
     await login(page, USERS.admin);
     await page.goto("/admin/projects/new");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await page.evaluate(() => {
       document.querySelector("input[name=projectName]").value = "PW Test Project";
       document.querySelector("input[name=clientName]").value = "PW Client";
@@ -120,6 +135,7 @@ test.describe("Project Creation", () => {
       document.querySelector("form.admin-form").submit();
     });
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator(".flash--success")).toContainText("created");
     expect(page.url()).toContain("/admin/projects/");
   });
@@ -128,6 +144,7 @@ test.describe("Project Creation", () => {
     await login(page, USERS.owner);
     await page.goto("/admin/projects/new");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await page.evaluate(() => {
       document.querySelector("input[name=projectName]").value = "Owner PW Project";
       document.querySelector("input[name=clientName]").value = "Owner PW Client";
@@ -136,6 +153,7 @@ test.describe("Project Creation", () => {
       document.querySelector("form.admin-form").submit();
     });
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator(".flash--success")).toContainText("created");
   });
 
@@ -143,6 +161,7 @@ test.describe("Project Creation", () => {
     await login(page, USERS.owner);
     await page.goto("/admin/projects/new");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
 
     await expect(page.locator("#commissionGroup")).toBeHidden();
     const managerValue = await page
@@ -184,6 +203,7 @@ test.describe("Project Creation", () => {
 
     await page.goto(page.url() + "/edit");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator("#supervisor")).toHaveValue(managerValue);
     await expect(page.locator("#commissionGroup")).toBeVisible();
     await expect(page.locator("#commissionRateValue")).toHaveValue("750");
@@ -212,6 +232,7 @@ test.describe("Project Creation", () => {
     await login(page, USERS.owner);
     await page.goto("/admin/projects/new");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
 
     await expect(page.locator("#supervisor")).toHaveValue("owner");
     await expect(page.locator("#commissionGroup")).toBeHidden();
@@ -235,11 +256,13 @@ test.describe("Project Creation", () => {
     await login(page, USERS.admin);
     await page.goto("/admin/projects/new");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await page.evaluate(() => {
       document.querySelector("input[name=clientName]").value = "RequiredTest Client";
       document.querySelector("form.admin-form").submit();
     });
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator(".flash--error")).toContainText("required");
   });
 });
@@ -275,6 +298,7 @@ test.describe("Project Type", () => {
     await login(page, USERS.admin);
     await page.goto("/admin/projects/new");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     const shortRadio = page.locator('input[name="type"][value="Short"]');
     const longRadio = page.locator('input[name="type"][value="Long"]');
     await expect(shortRadio).toBeVisible();
@@ -287,6 +311,7 @@ test.describe("Project Type", () => {
     await login(page, USERS.admin);
     await page.goto("/admin/projects/new");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await page.evaluate(() => {
       document.querySelector("input[name=type][value=Long]").checked = true;
       document.querySelector("input[name=projectName]").value = "PW Long Type Project";
@@ -295,6 +320,7 @@ test.describe("Project Type", () => {
       document.querySelector("form.admin-form").submit();
     });
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator(".flash--success")).toContainText("created");
     expect(page.url()).toContain("/admin/projects/");
     const typeMetric = page.locator(".admin-metric").filter({ has: page.locator("p", { hasText: "Type" }) });
@@ -305,6 +331,7 @@ test.describe("Project Type", () => {
     await login(page, USERS.admin);
     await page.goto("/admin/projects");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     const headers = await page.locator("table thead th").allInnerTexts();
     const clientIdx = headers.indexOf("Client");
     const editorIdx = headers.indexOf("Editor");
@@ -321,6 +348,7 @@ test.describe("Project Type", () => {
     await login(page, USERS.admin);
     await page.goto("/admin/projects?type=Long");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator("tbody")).toContainText("Direct Assign Project");
     await expect(page.locator("tbody")).toContainText("Paid Project");
     await expect(page.locator("tbody")).not.toContainText("Standard Project");
@@ -330,6 +358,7 @@ test.describe("Project Type", () => {
     await login(page, USERS.admin);
     await page.goto("/admin/projects?type=Short");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator("tbody")).toContainText("Standard Project");
     await expect(page.locator("tbody")).not.toContainText("Direct Assign Project");
   });
@@ -338,6 +367,7 @@ test.describe("Project Type", () => {
     await login(page, USERS.admin);
     await page.goto("/admin/projects");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     const row = page.locator("tbody tr", { hasText: "Ongoing Project" });
     await expect(row.locator(".tag", { hasText: "Short" })).toBeVisible();
   });
@@ -346,6 +376,7 @@ test.describe("Project Type", () => {
     await login(page, USERS.editor);
     await page.goto("/editor/projects");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     const card = await openEditorTabWithCard(page, "Direct Assign Project");
     expect(card).not.toBeNull();
     await expect(card).toContainText("Long");
@@ -357,6 +388,7 @@ test.describe("Project Drive Links", () => {
     await login(page, USERS.admin);
     await page.goto("/admin/projects/new");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator("#assetsFolderLink")).toBeVisible();
     await expect(page.locator("#projectFilesLink")).toBeVisible();
     await expect(page.locator("#assetsFolderLink")).not.toHaveAttribute("required");
@@ -367,12 +399,14 @@ test.describe("Project Drive Links", () => {
     await login(page, USERS.admin);
     await page.goto("/admin/projects/new");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await page.evaluate(() => {
       document.querySelector("input[name=projectName]").value = "PW Missing Files Link";
       document.querySelector("input[name=clientName]").value = "PW Missing Files Client";
       document.querySelector("form.admin-form").submit();
     });
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator(".flash--error")).toContainText("Project Files Link is required.");
   });
 
@@ -380,6 +414,7 @@ test.describe("Project Drive Links", () => {
     await login(page, USERS.admin);
     await page.goto("/admin/projects/new");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await page.evaluate(() => {
       document.querySelector("input[name=projectName]").value = "PW Links Project";
       document.querySelector("input[name=clientName]").value = "PW Links Client";
@@ -388,6 +423,7 @@ test.describe("Project Drive Links", () => {
       document.querySelector("form.admin-form").submit();
     });
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator(".flash--success")).toContainText("created");
     expect(page.url()).toContain("/admin/projects/");
     const row = page.locator(".admin-detail-grid");
@@ -402,16 +438,20 @@ test.describe("Project Drive Links", () => {
     await login(page, USERS.admin);
     await page.goto("/admin/projects");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await page.locator("tbody tr", { hasText: "Standard Project" }).locator("a.admin-link").click();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await page.locator('a[href$="/edit"]').click();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator("#assetsFolderLink")).toHaveValue("https://drive.google.com/standard");
     await expect(page.locator("#projectFilesLink")).toHaveValue("https://drive.google.com/standard-files");
     await page.fill("#assetsFolderLink", "https://drive.google.com/standard-assets-v2");
     await page.fill("#projectFilesLink", "https://drive.google.com/standard-files-v2");
     await page.click("form.admin-form button[type=submit]");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator(".flash--success")).toContainText("updated");
     const row = page.locator(".admin-detail-grid");
     await expect(row).toContainText("https://drive.google.com/standard-assets-v2");
@@ -422,10 +462,12 @@ test.describe("Project Drive Links", () => {
     await login(page, USERS.editor);
     await page.goto("/editor/projects");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     const card = await openEditorTabWithCard(page, "Direct Assign Project");
     expect(card).not.toBeNull();
     await card.locator("a").first().click();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator("body")).toContainText("Assets Folder Link");
     await expect(page.locator("body")).toContainText("https://drive.google.com/direct");
     await expect(page.locator("body")).toContainText("Project Files Link");
@@ -444,6 +486,7 @@ test.describe("Admin Views", () => {
     await login(page, USERS.admin);
     await page.goto("/admin/workspace");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     const row = page.locator('.type-chips-row[data-chips-for="my"]');
     await expect(row).toContainText("Project Type");
 
@@ -465,12 +508,14 @@ test.describe("Admin Views", () => {
     const longCount = parseInt((await chips.nth(2).innerText()).match(/\d+/)[0], 10);
     await chips.nth(2).click();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     expect(page.url()).toContain("type=Long");
     await expect(page.locator('[data-tab-panel="my"] .project-card')).toHaveCount(longCount);
 
     await expect(page.locator('.type-chip', { hasText: /^Long/ })).toHaveClass(/is-active/);
     await page.locator('.type-chip', { hasText: /^All/ }).click();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator('[data-tab-panel="my"] .project-card')).toHaveCount(allCount);
   });
 
@@ -485,6 +530,7 @@ test.describe("Admin Views", () => {
     await page.goto("/admin/projects");
     await page.locator("a[href*='/admin/projects/']").first().click();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator("h1")).toBeVisible();
   });
 
@@ -495,6 +541,7 @@ test.describe("Admin Views", () => {
     if (await editLink.isVisible()) {
       await editLink.click();
       await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
       await expect(page.locator("h1")).toContainText(/Edit/);
     }
   });
@@ -503,6 +550,7 @@ test.describe("Admin Views", () => {
     await login(page, USERS.admin);
     await page.goto("/admin/profits");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     expect(page.url()).not.toContain("/admin/profits");
     await expect(page.locator("h1")).not.toContainText("Earnings Ledger");
   });
@@ -567,6 +615,7 @@ test.describe("Editor Views", () => {
     if (await link.isVisible()) {
       await link.click();
       await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
       await expect(page.locator("h1")).toBeVisible();
     }
   });

@@ -11,17 +11,27 @@ async function login(page, user) {
   await page.fill("input[name=password]", user.password);
   await page.click("button.btn--full");
   await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
 }
 
 async function goToNewProject(page) {
   await login(page, USERS.admin);
   await page.goto("/admin/projects/new");
   await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
 }
 
 async function selectClientInCombobox(page, clientName) {
   await page.click("#clientComboInput");
   await page.locator("#clientListbox li", { hasText: clientName }).click();
+}
+
+
+async function waitForSoftNav(page) {
+  await page.waitForFunction(
+    () => !document.documentElement.classList.contains("soft-nav-pending"),
+    { timeout: 15000 },
+  );
 }
 
 test.describe("Client Dropdown UX", () => {
@@ -85,12 +95,14 @@ test.describe("Existing Client Flow", () => {
     await page.fill("input[name=projectFilesLink]", "https://drive.google.com/pw-existing-files");
     await page.click("form.admin-form button[type=submit]");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator(".flash--success")).toContainText("created");
     expect(page.url()).toContain("/admin/projects/");
 
     await page.goto("/admin/clients");
     await page.locator("a.admin-link", { hasText: "Test Client Inc" }).click();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator("body")).toContainText("PW Existing Client Project");
   });
 });
@@ -106,12 +118,14 @@ test.describe("New Client Flow", () => {
     await page.fill("input[name=projectFilesLink]", "https://drive.google.com/pw-inline-files");
     await page.click("form.admin-form button[type=submit]");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator(".flash--success")).toContainText("created");
     expect(page.url()).toContain("/admin/projects/");
 
     await page.goto("/admin/clients");
     await page.locator("a.admin-link", { hasText: "PW Inline Client" }).click();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator("body")).toContainText("PW Brand kit drive link");
     await expect(page.locator("body")).toContainText("PW inline client notes");
     await expect(page.locator("body")).toContainText("PW Inline Client Project");
@@ -139,6 +153,7 @@ test.describe("Validation", () => {
       document.querySelector("form.admin-form").submit();
     });
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator(".flash--error")).toContainText("Client name is required.");
   });
 });
@@ -148,6 +163,7 @@ test.describe("Client Management", () => {
     await login(page, USERS.admin);
     await page.goto("/admin/clients");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     const headers = await page.locator("table thead th").allInnerTexts();
     expect(headers).not.toContain("Reference Assets");
     expect(headers).toContain("Notes");
@@ -162,6 +178,7 @@ test.describe("Client Management", () => {
     await login(page, USERS.admin);
     await page.goto("/admin/clients/new");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator("input[name=email]")).toHaveCount(0);
     await expect(page.locator("input[name=channelName]")).toHaveCount(0);
     await expect(page.locator("input[name=channelUrl]")).toHaveCount(0);
@@ -174,6 +191,7 @@ test.describe("Client Management", () => {
     await page.goto("/admin/clients");
     await page.locator("a.admin-link", { hasText: "Test Client Inc" }).click();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator("body")).toContainText("Test client notes");
     await expect(page.locator("#projects")).toContainText("Standard Project");
   });

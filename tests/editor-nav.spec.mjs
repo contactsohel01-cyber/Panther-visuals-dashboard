@@ -11,6 +11,15 @@ async function login(page) {
   await page.fill("input[name=password]", USERS.editor.password);
   await page.click("button.btn--full");
   await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
+}
+
+
+async function waitForSoftNav(page) {
+  await page.waitForFunction(
+    () => !document.documentElement.classList.contains("soft-nav-pending"),
+    { timeout: 15000 },
+  );
 }
 
 test.describe("Editor workspace actions", () => {
@@ -19,6 +28,7 @@ test.describe("Editor workspace actions", () => {
     await login(page);
     await page.goto("/editor/projects");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
 
     await expect(page.locator("nav#main-nav a[href='/editor/tutorials']")).toHaveCount(0);
   });
@@ -28,6 +38,7 @@ test.describe("Editor workspace actions", () => {
     await login(page);
     await page.goto("/editor/projects");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
 
     await expect(page.locator("nav#main-nav a[href='/editor/tutorials']")).toHaveCount(0);
   });
@@ -37,6 +48,7 @@ test.describe("Editor workspace actions", () => {
     await login(page);
     await page.goto("/editor/projects");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
 
     const assets = page.locator(".admin-page-head a.btn[href='/editor/assets']");
     const tutorials = page.locator(".admin-page-head a.btn[href='/editor/tutorials']");
@@ -51,6 +63,7 @@ test.describe("Editor workspace actions", () => {
 
     await tutorials.click();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     expect(page.url()).toContain("/editor/tutorials");
     await expect(page.locator("h1")).toHaveText("Tutorials");
   });
@@ -60,6 +73,7 @@ test.describe("Editor workspace actions", () => {
     await login(page);
     await page.goto("/editor/projects");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
 
     const tutorials = page.locator(".admin-page-head a.btn[href='/editor/tutorials']");
     await expect(tutorials).toBeVisible();

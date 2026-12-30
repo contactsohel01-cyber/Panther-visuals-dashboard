@@ -1414,6 +1414,16 @@ async function main() {
       for (const [cookie, url] of pages) {
         const res = await request(cookie, url);
         assert.equal(res.status, 200, `${url} returned ${res.status}`);
+        const html = await res.text();
+        assert.ok(html.includes('/js/soft-nav.js'), `${url} missing soft-nav script`);
+        assert.ok(html.includes('id="main-content"'), `${url} missing main-content target`);
+      }
+      for (const publicPath of ["/", "/login", "/signup"]) {
+        const res = await request(null, publicPath);
+        assert.equal(res.status, 200, `${publicPath} returned ${res.status}`);
+        const html = await res.text();
+        assert.equal(html.includes('/js/soft-nav.js'), false, `${publicPath} should not include soft-nav`);
+        assert.equal(html.includes('id="main-content"'), false, `${publicPath} should not have main-content`);
       }
     });
 

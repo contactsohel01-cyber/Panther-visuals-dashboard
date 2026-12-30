@@ -11,12 +11,14 @@ async function login(page) {
   await page.fill("input[name=password]", USERS.admin.password);
   await page.click("button.btn--full");
   await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
 }
 
 async function createProject(page, { projectName, clientName, clientNotes, notes, assignEditor = false }) {
   await login(page);
   await page.goto("/admin/projects/new");
   await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
   await page.check('input[name="clientMode"][value="new"]');
   await page.fill("#clientName", clientName);
   await page.fill("#projectName", projectName);
@@ -32,6 +34,7 @@ async function createProject(page, { projectName, clientName, clientNotes, notes
   }
   await page.click("form.admin-form button[type=submit]");
   await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
   await expect(page.locator(".flash--success")).toContainText("created");
   expect(page.url()).toMatch(/\/admin\/projects\/[a-f0-9]+/);
 }
@@ -42,8 +45,18 @@ const notesLinks = (page) => notesBlock(page).locator("a");
 async function openClientDetail(page, clientName) {
   await page.goto("/admin/clients");
   await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
   await page.locator("a.admin-link", { hasText: clientName }).click();
   await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
+}
+
+
+async function waitForSoftNav(page) {
+  await page.waitForFunction(
+    () => !document.documentElement.classList.contains("soft-nav-pending"),
+    { timeout: 15000 },
+  );
 }
 
 test.describe("Notes: Normal Text", () => {
@@ -176,6 +189,7 @@ test.describe("Notes: Security", () => {
 
     await page.goto(page.url() + "/edit");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator("#notes")).toHaveValue(malicious);
   });
 
@@ -222,6 +236,7 @@ test.describe("Notes: Client Notes", () => {
 
     await page.goto("/admin/clients");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     const row = page.locator("tbody tr", { hasText: "NT Client Notes Client" });
     await expect(row).toHaveCount(1);
     const tableLink = row.locator("a[target=_blank]");
@@ -248,6 +263,7 @@ test.describe("Notes: Timeline Notes", () => {
     await statusForm.locator("[name=notes]").fill("See https://example.com");
     await statusForm.locator("button[type=submit]").click();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator(".flash--success")).toContainText("moved");
 
     const updatedLinks = page.locator("#timeline .timeline-notes a[target=_blank]");

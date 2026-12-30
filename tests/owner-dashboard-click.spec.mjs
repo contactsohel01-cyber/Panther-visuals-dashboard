@@ -14,11 +14,13 @@ async function login(page, user) {
   await page.fill("input[name=password]", user.password);
   await page.click("button.btn--full");
   await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
 }
 
 async function openDashboard(page) {
   await page.goto("/admin");
   await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
   await expect(page.locator(".admin-page-head h1")).toHaveText("Dashboard");
 }
 
@@ -42,6 +44,14 @@ async function listedTotal(page) {
   return 0;
 }
 
+
+async function waitForSoftNav(page) {
+  await page.waitForFunction(
+    () => !document.documentElement.classList.contains("soft-nav-pending"),
+    { timeout: 15000 },
+  );
+}
+
 test.describe("Owner Dashboard command centre", () => {
   test("project cards open the exact filtered records", async ({ page }) => {
     await login(page, OWNER);
@@ -58,6 +68,7 @@ test.describe("Owner Dashboard command centre", () => {
       const expected = await metricValue(page, label);
       await cardLink(page, label).click();
       await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
       expect(page.url()).toContain(`/admin/projects?filter=${filter}`);
       await expect(page.locator("select[name=filter]")).toHaveValue(filter);
       expect(await listedTotal(page)).toBe(expected);
@@ -69,6 +80,7 @@ test.describe("Owner Dashboard command centre", () => {
       }
       await page.goBack();
       await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     }
   });
 
@@ -80,6 +92,7 @@ test.describe("Owner Dashboard command centre", () => {
     await expect(page.locator(".overdue-warning")).toHaveCount(0);
     await cardLink(page, "Overdue Projects").click();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     expect(page.url()).toContain("/admin/projects?filter=overdue");
     await expect(page.locator("select[name=filter]")).toHaveValue("overdue");
     await expect(page.getByText("No projects match the current filter.")).toBeVisible();
@@ -94,6 +107,7 @@ test.describe("Owner Dashboard command centre", () => {
     expect(waiting).toBeGreaterThan(0);
     await cardLink(page, "Waiting Payment").click();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     expect(page.url()).toContain("/admin/payment-status?list=editorPending");
     await expect(page.locator(".editor-tab.is-active")).toContainText("Editor");
     await expect(page.locator(".editor-tab.is-active")).toContainText("Pending");
@@ -104,9 +118,11 @@ test.describe("Owner Dashboard command centre", () => {
     }
     await page.goBack();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     const done = await metricValue(page, "Payments Done");
     await cardLink(page, "Payments Done").click();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     expect(page.url()).toContain("/admin/payment-status?list=editorPaid");
     await expect(page.locator(".editor-tab.is-active")).toContainText("Editor");
     await expect(page.locator(".editor-tab.is-active")).toContainText("Paid");
@@ -129,6 +145,7 @@ test.describe("Owner Dashboard command centre", () => {
       const expected = await metricValue(page, label);
       await cardLink(page, label).click();
       await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
       expect(page.url()).toContain(`/admin/editors?availability=${availability}`);
       await expect(page.locator("select[name=availability]")).toHaveValue(availability);
       const rows = page.locator("table tbody tr");
@@ -139,6 +156,7 @@ test.describe("Owner Dashboard command centre", () => {
       }
       await page.goBack();
       await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     }
   });
 
@@ -148,6 +166,7 @@ test.describe("Owner Dashboard command centre", () => {
     const editorName = (await page.locator(".workload-card__name a").first().innerText()).trim();
     await page.locator(".workload-card__name a").first().click();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     expect(page.url()).toMatch(/\/admin\/editors\/[a-f0-9]{24}/);
     await expect(page.locator(".admin-page-head h1, h1").first()).toContainText(editorName.split(" ")[0]);
   });
@@ -196,6 +215,7 @@ test.describe("Owner Dashboard command centre", () => {
     await expect(banner.locator("a")).toHaveAttribute("href", "/admin/projects?filter=overdue");
     await banner.locator("a").click();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     expect(page.url()).toContain("/admin/projects?filter=overdue");
     await expect(page.locator("table tbody")).toContainText("ZZZ Probe Overdue");
 
@@ -205,6 +225,7 @@ test.describe("Owner Dashboard command centre", () => {
     await expect(deadline).toBeVisible();
     await deadline.click();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     expect(page.url()).toMatch(/\/admin\/projects\/[a-f0-9]{24}/);
   });
 
@@ -212,17 +233,22 @@ test.describe("Owner Dashboard command centre", () => {
     await login(page, OWNER);
     await page.goto("/admin/projects?filter=assigned");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     const first = await listedTotal(page);
     await page.reload();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     expect(await listedTotal(page)).toBe(first);
     expect(page.url()).toContain("filter=assigned");
     await page.goto("/admin");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await cardLink(page, "Assigned").click();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await page.goBack();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     expect(page.url()).toMatch(/\/admin\/?$/);
   });
 
@@ -230,14 +256,18 @@ test.describe("Owner Dashboard command centre", () => {
     await login(page, OWNER);
     await page.goto("/admin/projects?filter=completed");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator('.admin-filter-bar a.btn--outline[href="/admin/projects"]')).toBeVisible();
     await page.locator('.admin-filter-bar a.btn--outline[href="/admin/projects"]').click();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     expect(new URL(page.url()).pathname).toBe("/admin/projects");
     await page.goto("/admin/editors?availability=available");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await page.locator('.admin-filter-bar a.btn--outline[href="/admin/editors"]').click();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     expect(new URL(page.url()).pathname).toBe("/admin/editors");
   });
 
@@ -262,12 +292,14 @@ test.describe("Owner Dashboard command centre", () => {
     }
     await page.goto("/admin/workspace?tab=my");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     const pager = page.locator(".pager__status");
     await expect(pager.first()).toContainText("total");
     const total = Number((await pager.first().innerText()).match(/(\d+)\s+total/)[1]);
     expect(total).toBeGreaterThan(25);
     await page.locator('.pager a[rel="next"]').click();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     expect(page.url()).toContain("tab=my");
     expect(page.url()).toContain("page=2");
   });
@@ -276,9 +308,11 @@ test.describe("Owner Dashboard command centre", () => {
     await login(page, OWNER);
     await page.goto("/admin/projects?filter=bogus");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     expect(await listedTotal(page)).toBeGreaterThan(0);
     await page.goto("/admin/editors?availability=bogus");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator("select[name=availability]")).toHaveValue("all");
   });
 
@@ -294,12 +328,14 @@ test.describe("Owner Dashboard command centre", () => {
     // financial dashboard is Owner-only. Managers keep project-filter access.
     await page.goto("/admin/payment-status?list=editorPending");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     expect(page.url()).toContain("/admin/payment-status");
     await page.goto("/admin/financial-dashboard");
     await expect(page.getByRole("heading", { name: "Financial Dashboard" })).toHaveCount(0);
     // Managers share the project filters (same authorization as direct navigation).
     await page.goto("/admin/projects?filter=overdue");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     expect(page.url()).toContain("filter=overdue");
   });
 
@@ -321,6 +357,7 @@ test.describe("Owner Dashboard command centre", () => {
 
     await page.goto("/admin/projects/new");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     const managerValue = await page
       .locator("#supervisor option")
       .filter({ hasText: "Test Admin" })
@@ -368,6 +405,7 @@ test.describe("Owner Dashboard command centre", () => {
         card.locator('a.admin-metric__link[href="/admin/payment-status?list=jrAdminPending&page=1"]').click(),
       ]);
       await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
       expect(new URL(page.url()).pathname).toBe("/admin/payment-status");
       expect(page.url()).toContain("list=jrAdminPending");
       await expect(page.locator(".editor-tab.is-active")).toContainText("Manager — Pending");
@@ -381,6 +419,7 @@ test.describe("Owner Dashboard command centre", () => {
 
       await page.goto("/admin/manager-commissions?q=ZZZ+Commission+Sync+Project");
       await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
       const outerRows = page.locator(".admin-panel .overflow-auto > table.table > tbody > tr");
       const commissionRow = outerRows.filter({ hasText: "ZZZ Commission Sync Project" }).first();
       await expect(commissionRow).toBeVisible();
@@ -392,16 +431,19 @@ test.describe("Owner Dashboard command centre", () => {
 
       await page.goto("/admin/manager-commissions?status=paid");
       await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
       await expect(outerRows.filter({ hasText: "ZZZ Commission Sync Project" })).toHaveCount(0);
       await expect(page.getByText("No manager commissions match your filters")).toBeVisible();
 
       await page.goto("/admin/manager-commissions?status=pending");
       await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
       await expect(outerRows.filter({ hasText: "ZZZ Commission Sync Project" }).first()).toBeVisible();
 
       // Pay from the Payment Status Manager — Pending tab via /commission/paid.
       await page.goto("/admin/payment-status?list=jrAdminPending&page=1");
       await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
       const payRow = page.locator("table.table tbody tr", { hasText: "ZZZ Commission Sync Project" }).first();
       page.once("dialog", (dialog) => dialog.accept());
       await Promise.all([
@@ -412,6 +454,7 @@ test.describe("Owner Dashboard command centre", () => {
 
       await page.goto("/admin/payment-status?list=jrAdminPaid&page=1");
       await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
       await expect(page.locator(".editor-tab.is-active")).toContainText("Manager — Paid");
       const paidStatusRow = page.locator("table.table tbody tr", { hasText: "ZZZ Commission Sync Project" }).first();
       await expect(paidStatusRow).toBeVisible();
@@ -419,6 +462,7 @@ test.describe("Owner Dashboard command centre", () => {
 
       await page.goto("/admin/manager-commissions?status=paid");
       await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
       const paidCommissionRow = page
         .locator(".admin-panel .overflow-auto > table.table > tbody > tr", { hasText: "ZZZ Commission Sync Project" })
         .first();
@@ -432,6 +476,7 @@ test.describe("Owner Dashboard command centre", () => {
       projectB = await createFixture("ZZZ Commission Page Pay Project", "1450");
       await page.goto("/admin/manager-commissions?q=ZZZ+Commission+Page+Pay+Project");
       await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
       const pageRow = page
         .locator(".admin-panel .overflow-auto > table.table > tbody > tr", { hasText: "ZZZ Commission Page Pay Project" })
         .first();
@@ -449,6 +494,7 @@ test.describe("Owner Dashboard command centre", () => {
 
       await page.goto("/admin/manager-commissions?q=ZZZ+Commission+Page+Pay+Project&status=paid");
       await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
       const paidPageRow = page
         .locator(".admin-panel .overflow-auto > table.table > tbody > tr", { hasText: "ZZZ Commission Page Pay Project" })
         .first();
@@ -477,6 +523,7 @@ test.describe("Owner Dashboard command centre", () => {
 
     await page.goto("/admin/analytics");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     const baseRevenue = await analyticsValue("Client Revenue");
     const baseEditorCost = await analyticsValue("Editor Cost");
     const baseManagerCommission = await analyticsValue("Manager Commission");
@@ -486,6 +533,7 @@ test.describe("Owner Dashboard command centre", () => {
 
     await page.goto("/admin/projects/new");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     const managerValue = await page
       .locator("#supervisor option")
       .filter({ hasText: "Test Admin" })
@@ -544,6 +592,7 @@ test.describe("Owner Dashboard command centre", () => {
 
       await page.goto("/admin/analytics");
       await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
       const expectedRevenue = baseRevenue + 5000;
       const expectedEditorCost = baseEditorCost + 1500;
       const expectedManagerCommission = baseManagerCommission + 600;
@@ -560,6 +609,7 @@ test.describe("Owner Dashboard command centre", () => {
       await login(page, MANAGER);
       await page.goto("/admin/analytics");
       await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
       await expect(page.getByRole("heading", { name: "My Lead Projects" })).toBeVisible();
       await expect(page.getByRole("heading", { name: "Owner Projects I Supervise" })).toBeVisible();
 
@@ -578,6 +628,7 @@ test.describe("Owner Dashboard command centre", () => {
       // Manager dashboard: scoped cards only, no owner-wide financial cards.
       await page.goto("/admin");
       await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
       await expect(page.locator("article.admin-metric", { hasText: "My Lead Projects" })).toBeVisible();
       await expect(page.locator("article.admin-metric", { hasText: "Supervised Owner Projects" })).toBeVisible();
       await expect(page.locator("article.admin-metric", { hasText: "My Manager Commission" })).toContainText("₹600.00");
@@ -588,6 +639,7 @@ test.describe("Owner Dashboard command centre", () => {
       // Profits ledger is owner-only.
       await page.goto("/admin/profits");
       await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
       expect(page.url()).not.toContain("/admin/profits");
       await expect(page.getByRole("heading", { name: "Earnings Ledger" })).toHaveCount(0);
     } finally {
@@ -603,6 +655,7 @@ test.describe("Owner Dashboard command centre", () => {
     for (let guard = 0; guard < 5; guard++) {
       await page.goto("/admin/projects?q=ZZZ+Probe");
       await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
       const ids = await page
         .locator("tbody tr td:first-child a.admin-link")
         .evaluateAll((links) => links.map((a) => a.getAttribute("href").split("/").pop()));
@@ -616,6 +669,7 @@ test.describe("Owner Dashboard command centre", () => {
     }
     await page.goto("/admin/projects?q=ZZZ+Probe");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.getByText("No projects match the current filter.")).toBeVisible();
   });
 
@@ -660,9 +714,11 @@ test.describe("Owner Dashboard command centre", () => {
     await page.screenshot({ path: "tests/qa-screenshots/owner-dashboard/command-dashboard.png" });
     await cardLink(page, "Overdue Projects").click();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await page.screenshot({ path: "tests/qa-screenshots/owner-dashboard/command-overdue.png" });
     await page.goto("/admin/payment-status?list=editorPending");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await page.screenshot({ path: "tests/qa-screenshots/owner-dashboard/command-payments.png" });
   });
 });

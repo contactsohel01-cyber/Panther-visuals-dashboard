@@ -456,19 +456,22 @@ comboInput.addEventListener('blur', function() {
   }, 150);
 });
 
-document.addEventListener('click', function(e) {
-  var container = document.querySelector('.combobox-container');
-  if (container && !container.contains(e.target)) {
-    if (e.target.tagName === 'LABEL' && e.target.getAttribute('for') === 'clientComboInput') return;
-    closeComboList();
-    if (!selectedClientId) {
-      comboInput.value = '';
-    } else {
-      var sel = clientsData.find(function(c) { return String(c._id) === selectedClientId; });
-      if (sel) comboInput.value = sel.name;
+if (!window.__projectFormDocClickBound) {
+  window.__projectFormDocClickBound = true;
+  document.addEventListener('click', function(e) {
+    var container = document.querySelector('.combobox-container');
+    if (container && !container.contains(e.target)) {
+      if (e.target.tagName === 'LABEL' && e.target.getAttribute('for') === 'clientComboInput') return;
+      closeComboList();
+      if (!selectedClientId) {
+        comboInput.value = '';
+      } else {
+        var sel = clientsData.find(function(c) { return String(c._id) === selectedClientId; });
+        if (sel) comboInput.value = sel.name;
+      }
     }
-  }
-});
+  });
+}
 
 // ── Toggle button ──
 

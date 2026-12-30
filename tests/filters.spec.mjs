@@ -16,6 +16,15 @@ async function login(page, user) {
   await page.fill("input[name=password]", user.password);
   await page.click("button.btn--full");
   await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
+}
+
+
+async function waitForSoftNav(page) {
+  await page.waitForFunction(
+    () => !document.documentElement.classList.contains("soft-nav-pending"),
+    { timeout: 15000 },
+  );
 }
 
 test.describe("Admin project list filtering", () => {
@@ -23,6 +32,7 @@ test.describe("Admin project list filtering", () => {
     await login(page, USERS.admin);
     await page.goto("/admin/projects?q=Direct");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
 
     const rows = page.locator("tbody tr");
     await expect(rows).toHaveCount(1);
@@ -33,6 +43,7 @@ test.describe("Admin project list filtering", () => {
     await login(page, USERS.admin);
     await page.goto("/admin/projects?filter=active&type=Long");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
 
     await expect(page.locator("select[name=filter]")).toHaveValue("active");
     await expect(page.locator("select[name=type]")).toHaveValue("Long");
@@ -48,6 +59,7 @@ test.describe("Workspace filtering", () => {
     await login(page, USERS.admin);
     await page.goto("/admin/workspace?tab=my&priority=urgent");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
 
     const cards = page.locator('[data-tab-panel="my"] .project-card');
     const count = await cards.count();
@@ -61,9 +73,11 @@ test.describe("Workspace filtering", () => {
     await login(page, USERS.admin);
     await page.goto("/admin/workspace?tab=my&priority=urgent");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
 
     await page.locator(".editor-tab", { hasText: "Ongoing" }).click();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     expect(page.url()).toContain("tab=ongoing");
     expect(page.url()).toContain("priority=urgent");
     await expect(page.locator('[data-tab-panel="ongoing"]')).toBeVisible();
@@ -74,6 +88,7 @@ test.describe("Workspace filtering", () => {
     await login(page, USERS.admin);
     await page.goto("/admin/workspace?tab=my&editor=unassigned");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
 
     const cards = page.locator('[data-tab-panel="my"] .project-card');
     const count = await cards.count();
@@ -89,6 +104,7 @@ test.describe("Payment status lists", () => {
     await login(page, USERS.owner);
     await page.goto("/admin/payment-status");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
 
     // Four metric cards are always rendered; the per-list tabs appear once at
     // least one completed project is assigned to an owner or an editor.
@@ -106,6 +122,7 @@ test.describe("Payment status lists", () => {
     for (const label of ["Manager — Paid", "Editor — Pending", "Editor — Paid"]) {
       await page.locator(".editor-tab", { hasText: label }).click();
       await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
       await expect(page.locator("h2.h2").first()).toContainText(label);
     }
   });
@@ -116,6 +133,7 @@ test.describe("Editor project tabs", () => {
     await login(page, USERS.editor);
     await page.goto("/editor/projects?tab=completed");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
 
     await expect(page.locator('[data-tab-panel="completed"]')).toHaveCount(1);
     await expect(page.locator('[data-tab-panel="assigned"]')).toHaveCount(0);
@@ -128,6 +146,7 @@ test.describe("Earnings ledger filtering", () => {
     await login(page, USERS.owner);
     await page.goto("/admin/profits?q=Paid");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
 
     const rows = page.locator("#ledgerTable tbody tr");
     const count = await rows.count();

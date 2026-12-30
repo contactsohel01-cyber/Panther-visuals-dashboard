@@ -13,6 +13,7 @@ async function login(page, user) {
   await page.fill("input[name=password]", user.password);
   await page.click("button.btn--full");
   await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
 }
 
 async function apiJson(page, url, opts) {
@@ -20,6 +21,14 @@ async function apiJson(page, url, opts) {
     const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: opts?.body || JSON.stringify({}) });
     return { ok: r.ok, status: r.status, body: await r.json().catch(() => null) };
   }, { url, opts });
+}
+
+
+async function waitForSoftNav(page) {
+  await page.waitForFunction(
+    () => !document.documentElement.classList.contains("soft-nav-pending"),
+    { timeout: 15000 },
+  );
 }
 
 test.describe("Reopen Completed Project", () => {
@@ -56,6 +65,7 @@ test.describe("Reopen Completed Project", () => {
     // Admin sees Reopen button on the completed listing
     await page.goto("/admin/projects?filter=completed");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     const row = page.locator("tbody tr", { hasText: "Direct Assign Project" });
     await expect(row).toBeVisible();
     const reopenBtn = row.locator("button", { hasText: "Reopen Project" });
@@ -64,28 +74,34 @@ test.describe("Reopen Completed Project", () => {
     // Click Reopen
     await reopenBtn.click();
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
 
     // Admin listing: in Active, gone from Completed
     await page.goto("/admin/projects?filter=active");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator("tbody tr", { hasText: "Direct Assign Project" })).toBeVisible();
     await page.goto("/admin/projects?filter=completed");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator("tbody")).not.toContainText("Direct Assign Project");
 
     // Owner workspace: project visible in Ongoing tab
     await login(page, USERS.owner);
     await page.goto("/admin/workspace?tab=ongoing");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator(".project-card", { hasText: "Direct Assign Project" }).first()).toBeVisible();
 
     // Editor portal: project in Ongoing tab, not Completed
     await login(page, USERS.editor);
     await page.goto("/editor/projects?tab=ongoing");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator(".project-card", { hasText: "Direct Assign Project" }).first()).toBeVisible();
     await page.goto("/editor/projects?tab=completed");
     await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
     await expect(page.locator("#tab-panel-completed .project-card", { hasText: "Direct Assign Project" })).toHaveCount(0);
   });
 });
