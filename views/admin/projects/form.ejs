@@ -151,7 +151,7 @@
     </div>
     <% } %>
 
-    <div class="form-group" id="editorSelectGroup" style="<%= isOwner && supervisorIsManager ? 'display:none' : '' %>">
+    <div class="form-group" id="editorSelectGroup">
       <label for="assignedEditor">Assign Editor</label>
       <select id="assignedEditor" name="assignedEditor">
         <option value="">— Unassigned —</option>
@@ -175,13 +175,13 @@
       <p class="form-help">Amount charged to the client.</p>
     </div>
     <% if (mode === "create") { %>
-    <div class="form-group" id="editorAmountGroup" style="<%= supervisorIsManager ? 'display:none' : '' %>">
+    <div class="form-group" id="editorAmountGroup">
       <label for="editorAmount">Editor Amount (₹) *</label>
       <input id="editorAmount" name="editorAmount" type="number" min="0" step="0.01" placeholder="e.g. 3000" />
       <p class="form-help">Amount to be paid to the editor for this project. Independent of the client amount.</p>
     </div>
     <% } else { %>
-    <div class="form-group" id="editorAmountGroup" style="<%= supervisorIsManager ? 'display:none' : '' %>">
+    <div class="form-group" id="editorAmountGroup">
       <label for="editorAmount">Editor Amount (₹)</label>
       <input id="editorAmount" name="editorAmount" type="number" min="0" step="0.01" value="<%= project?.editorAmount || project?.payment?.editorAmount || "" %>" <%= project?.payment?.editor?.status === "paid" ? "readonly" : "" %> />
       <p class="form-help"><%= project?.payment?.editor?.status === "paid" ? "Already paid. Cannot be changed." : "Amount to be paid to the editor for this project." %></p>
@@ -539,23 +539,13 @@ function toggleSupervisor() {
   var managerMode = ownerForm && supervisorIsManagerSelected();
 
   var commissionGroup = document.getElementById('commissionGroup');
-  var editorGroup = document.getElementById('editorSelectGroup');
-  var editorAmountGroup = document.getElementById('editorAmountGroup');
-  var editorSelect = document.getElementById('assignedEditor');
-  var editorAmount = document.getElementById('editorAmount');
   var rateType = document.getElementById('commissionRateType');
   var rateValue = document.getElementById('commissionRateValue');
 
   if (commissionGroup) commissionGroup.style.display = managerMode ? '' : 'none';
-  if (editorGroup) editorGroup.style.display = managerMode ? 'none' : '';
-  if (editorAmountGroup) editorAmountGroup.style.display = managerMode ? 'none' : '';
 
-  // Disable hidden controls so they are not submitted and existing values are
-  // preserved when an owner switches supervisor without touching other fields.
-  if (ownerForm) {
-    if (editorSelect) editorSelect.disabled = managerMode;
-    if (editorAmount) editorAmount.disabled = managerMode;
-  }
+  // Editor selection + payment stay visible and submittable regardless of who
+  // supervises; only the commission controls depend on the supervisor choice.
   if (rateType) rateType.disabled = !managerMode;
   if (rateValue) {
     rateValue.disabled = !managerMode;

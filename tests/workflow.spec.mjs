@@ -150,15 +150,24 @@ test.describe("Project Creation", () => {
       .getAttribute("value");
     expect(managerValue).toBeTruthy();
 
+    const editorValue = await page
+      .locator("#assignedEditor option")
+      .filter({ hasText: "Test Editor" })
+      .getAttribute("value");
+    expect(editorValue).toBeTruthy();
+
     await page.selectOption("#supervisor", managerValue);
     await expect(page.locator("#commissionGroup")).toBeVisible();
     await expect(page.locator("#commissionRateValue")).toBeVisible();
-    await expect(page.locator("#editorSelectGroup")).toBeHidden();
+    await expect(page.locator("#editorSelectGroup")).toBeVisible();
+    await expect(page.locator("#editorAmountGroup")).toBeVisible();
 
     await page.check('input[name="clientMode"][value="new"]');
     await page.fill("#clientName", "Supervisor UI Client");
     await page.fill("#projectName", "Supervisor UI Fixed Project");
     await page.fill("#projectFilesLink", "https://drive.google.com/supervisor-fixed");
+    await page.selectOption("#assignedEditor", editorValue);
+    await page.fill("#editorAmount", "300");
     await page.selectOption("#commissionRateType", "fixed");
     await page.fill("#commissionRateValue", "750");
     await Promise.all([
@@ -169,19 +178,24 @@ test.describe("Project Creation", () => {
     await expect(page.locator("body")).toContainText("Manager Commission");
     await expect(page.locator("body")).toContainText("Fixed amount — ₹750.00");
     await expect(page.locator("body")).toContainText("Test Admin");
+    await expect(page.locator("body")).toContainText("Test Editor");
+    await expect(page.locator("body")).toContainText("₹300.00");
 
     await page.goto(page.url() + "/edit");
     await page.waitForLoadState("networkidle");
     await expect(page.locator("#supervisor")).toHaveValue(managerValue);
     await expect(page.locator("#commissionGroup")).toBeVisible();
     await expect(page.locator("#commissionRateValue")).toHaveValue("750");
-    await expect(page.locator("#editorSelectGroup")).toBeHidden();
-    await expect(page.locator("#editorAmountGroup")).toBeHidden();
+    await expect(page.locator("#editorSelectGroup")).toBeVisible();
+    await expect(page.locator("#editorAmountGroup")).toBeVisible();
+    await expect(page.locator("#assignedEditor")).toHaveValue(editorValue);
+    await expect(page.locator("#editorAmount")).toHaveValue("300");
 
     await page.selectOption("#supervisor", "owner");
     await expect(page.locator("#commissionGroup")).toBeHidden();
     await expect(page.locator("#editorSelectGroup")).toBeVisible();
     await expect(page.locator("#editorAmountGroup")).toBeVisible();
+    await page.fill("#editorAmount", "350");
 
     await Promise.all([
       page.waitForURL(/\/admin\/projects\/[a-f0-9]{24}$/),
@@ -190,6 +204,7 @@ test.describe("Project Creation", () => {
     await expect(page.locator(".flash--success")).toContainText("updated");
     await expect(page.locator("body")).toContainText("No Manager attributed");
     await expect(page.locator("body")).toContainText("Commission history");
+    await expect(page.locator("body")).toContainText("₹350.00");
   });
 
   test("Owner supervises directly hides commission fields and saves", async ({ page }) => {

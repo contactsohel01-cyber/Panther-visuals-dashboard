@@ -397,3 +397,13 @@ Files: `views/admin/projects/form.ejs`, `routes/workflow.js`, `routes/owner.js`,
 | `node --test tests/unit/*.test.mjs` | PASS — exit 0, 69/69 |
 | `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 50/50 |
 | `node tests/run-e2e.mjs panther-phases workflow filters owner-dashboard owner-dashboard-click owner-theme` | PASS — exit 0, 128 passed |
+
+## Task A: keep editor select + editor payment visible under manager supervisor — 2026-12-30
+
+Form no longer hides/disables editor select or editor amount when a manager supervises; commission controls still only show for manager supervisor. Create/edit routes save assignedEditor + editorAmount alongside manager/commission, and editor assignment/notification runs for manager-supervised projects too. Browser + integration tests updated.
+
+| Command | Result |
+| --- | --- |
+| `node --test tests/unit/*.test.mjs` | PASS — exit 0, 69/69 |
+| `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 51/51 |
+| `node tests/run-e2e.mjs panther-phases workflow filters owner-dashboard owner-dashboard-click owner-theme` | PASS — exit 0, 128 passed |

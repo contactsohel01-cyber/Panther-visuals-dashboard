@@ -210,9 +210,7 @@ workflowRouter.post(
       }
 
       const ca = Number(clientAmount || paymentAmount) || 0;
-      const ea = req.user.role === "owner"
-        ? (ownerSupervisesDirect ? (Number(editorAmount) || 0) : 0)
-        : (Number(editorAmount) || 0);
+      const ea = Number(editorAmount) || 0;
       const paymentData = {
         amount: ca,
         clientAmount: ca,
@@ -250,7 +248,7 @@ workflowRouter.post(
         clientRef: client._id,
         projectName: projectName.trim(),
         type: normalizeProjectType(type),
-        assignedEditor: ownerSupervisesDirect && assignedEditor ? assignedEditor : (assignedEditor || null),
+        assignedEditor: assignedEditor || null,
         field: projectField,
         assetsFolderLink: String(assetsFolderLink || "").trim(),
         projectFilesLink: String(projectFilesLink || "").trim(),
@@ -260,7 +258,7 @@ workflowRouter.post(
         notes: String(notes || "").trim(),
         payment: paymentData,
         editorAmount: ea,
-        status: ownerSupervisesDirect && assignedEditor ? "assigned" : "pending_assignment",
+        status: assignedEditor ? "assigned" : "pending_assignment",
         ownerAssignment: req.user.role === "owner" ? (ownerAssignsManager ? "admin" : "direct") : null,
         manager: selectedManagerId || null,
         ownerAdmin: selectedManagerId || null,
@@ -288,7 +286,7 @@ workflowRouter.post(
         notes: `Project created by ${req.user.name}`,
       });
 
-      if (assignedEditor && !ownerAssignsManager) {
+      if (assignedEditor) {
         const editor = await User.findById(assignedEditor);
         if (editor) {
           project.assignedEditor = editor._id;

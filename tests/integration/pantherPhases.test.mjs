@@ -565,6 +565,68 @@ async function main() {
       await Project.deleteOne({ _id: percentageProjectId });
     });
 
+    await check("Manager supervisor with Editor + Editor Amount saves both on create and edit", async () => {
+      const clientBefore = await Project.countDocuments({ projectName: "Manager Supervisor With Editor" });
+      const res = await request(ownerCookie, "/admin/projects", {
+        method: "POST",
+        form: {
+          clientMode: "existing",
+          clientId: String(client._id),
+          clientName: client.name,
+          projectName: "Manager Supervisor With Editor",
+          type: "Short",
+          projectFilesLink: "https://drive.google.com/files",
+          supervisor: String(managerB._id),
+          commissionRateType: "percentage",
+          commissionRateValue: "10",
+          assignedEditor: String(editor._id),
+          editorAmount: "800",
+          clientAmount: "2000",
+        },
+      });
+      assert.equal(res.status, 302);
+      const location = res.headers.get("location");
+      assert.match(location, /^\/admin\/projects\/[a-f0-9]{24}$/);
+      const projectId = location.split("/").pop();
+      assert.equal(await Project.countDocuments({ projectName: "Manager Supervisor With Editor" }), clientBefore + 1);
+
+      const created = await Project.findById(projectId);
+      assert.equal(String(created.manager), String(managerB._id));
+      assert.equal(created.ownerAssignment, "admin");
+      assert.equal(created.payment.editor.responsiblePayer, "manager");
+      assert.equal(String(created.assignedEditor), String(editor._id));
+      assert.equal(created.editorAmount, 800);
+      assert.equal(created.payment.editorAmount, 800);
+      assert.equal(created.status, "assigned");
+      assert.equal(created.managerCommission.rateType, "percentage");
+      assert.equal(created.managerCommission.rateValue, 10);
+
+      const editRes = await request(ownerCookie, `/admin/projects/${projectId}/edit`, {
+        method: "POST",
+        form: {
+          clientName: client.name,
+          projectName: "Manager Supervisor With Editor",
+          type: "Short",
+          projectFilesLink: "https://drive.google.com/files",
+          supervisor: String(managerB._id),
+          commissionRateType: "percentage",
+          commissionRateValue: "10",
+          assignedEditor: String(editor._id),
+          editorAmount: "950",
+        },
+      });
+      assert.equal(editRes.status, 302);
+      assert.equal(editRes.headers.get("location"), `/admin/projects/${projectId}`);
+      const edited = await Project.findById(projectId);
+      assert.equal(String(edited.manager), String(managerB._id));
+      assert.equal(String(edited.assignedEditor), String(editor._id));
+      assert.equal(edited.editorAmount, 950);
+      assert.equal(edited.payment.editorAmount, 950);
+      assert.equal(edited.managerCommission.rateType, "percentage");
+
+      await Project.deleteOne({ _id: projectId });
+    });
+
     await check("Admin-created projects default Editor payment responsibility to Owner", async () => {
       const res = await request(adminACookie, "/admin/projects", {
         method: "POST",
