@@ -521,6 +521,8 @@ workflowRouter.post(
 
       if (toStatus === "completed") {
         project.completedAt = new Date();
+      } else if (fromStatus === "completed" && toStatus === "ongoing") {
+        project.completedAt = null;
       }
 
       project.status = toStatus;
@@ -988,6 +990,18 @@ workflowRouter.post(
           project.ownerAssignment = "direct";
           project.payment.editor.responsiblePayer = "owner";
           project.payment.editor.responsibleManager = null;
+          // Unpaid commission configuration is cleared with the supervisor;
+          // paid records stay intact for the manager who was actually paid.
+          if (project.managerCommission && project.managerCommission.status !== "paid") {
+            project.managerCommission.manager = null;
+            project.managerCommission.rateType = "unconfirmed";
+            project.managerCommission.rateValue = null;
+            project.managerCommission.amount = null;
+            project.managerCommission.amountConfirmed = false;
+            project.managerCommission.status = "pending";
+            project.managerCommission.paidAt = null;
+            project.managerCommission.paidBy = null;
+          }
         }
       }
 

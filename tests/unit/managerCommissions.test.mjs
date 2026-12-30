@@ -47,22 +47,36 @@ function makeProject(overrides = {}) {
 }
 
 test("configured commission population excludes empty default objects", () => {
+  const directWithHistory = {
+    manager: null,
+    ownerAdmin: null,
+    managerCommission: {
+      manager: null,
+      rateType: "unconfirmed",
+      amountConfirmed: false,
+      history: [{ action: "configured" }],
+    },
+  };
+  assert.equal(hasConfiguredCommission(directWithHistory), false);
   assert.equal(
-    hasConfiguredCommission({ managerCommission: { rateType: "unconfirmed", amountConfirmed: false, history: [] } }),
+    hasConfiguredCommission({ manager: "m1", managerCommission: { rateType: "unconfirmed", amountConfirmed: false, history: [] } }),
     false,
   );
-  assert.equal(hasConfiguredCommission({ managerCommission: { rateType: "fixed", amount: null, history: [] } }), true);
-  assert.equal(hasConfiguredCommission({ managerCommission: { rateType: "percentage", history: [] } }), true);
+  assert.equal(hasConfiguredCommission({ manager: "m1", managerCommission: { rateType: "fixed", amount: null, history: [] } }), true);
+  assert.equal(hasConfiguredCommission({ manager: "m1", managerCommission: { rateType: "percentage", history: [] } }), true);
   assert.equal(
-    hasConfiguredCommission({ managerCommission: { rateType: "unconfirmed", amountConfirmed: true, history: [] } }),
+    hasConfiguredCommission({ manager: "m1", managerCommission: { rateType: "unconfirmed", amountConfirmed: true, history: [] } }),
     true,
   );
   assert.equal(
-    hasConfiguredCommission({ managerCommission: { rateType: "unconfirmed", amountConfirmed: false, history: [{ action: "configured" }] } }),
+    hasConfiguredCommission({ manager: "m1", managerCommission: { rateType: "unconfirmed", amountConfirmed: false, history: [{ action: "configured" }] } }),
     true,
   );
-  assert.ok(Array.isArray(CONFIGURED_COMMISSION_MATCH.$or));
-  assert.equal(CONFIGURED_COMMISSION_MATCH.$or.length, 3);
+  assert.ok(Array.isArray(CONFIGURED_COMMISSION_MATCH.$and));
+  assert.equal(CONFIGURED_COMMISSION_MATCH.$and.length, 2);
+  assert.equal(CONFIGURED_COMMISSION_MATCH.$and[0].$or.length, 3);
+  assert.equal(CONFIGURED_COMMISSION_MATCH.$and[1].$or.length, 3);
+  assert.deepEqual(buildManagerCommissionRows([directWithHistory]), []);
 });
 
 test("rows use canonical commission state for fixed, percentage, paid and explicit unconfirmed", () => {

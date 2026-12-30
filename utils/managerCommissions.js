@@ -3,14 +3,27 @@ import { getCommissionState } from "./commissionState.js";
 // Explicitly configured commissions only: empty default managerCommission
 // objects (rateType "unconfirmed", no confirmed amount, no history) are excluded.
 export const CONFIGURED_COMMISSION_MATCH = {
-  $or: [
-    { "managerCommission.rateType": { $in: ["fixed", "percentage"] } },
-    { "managerCommission.amountConfirmed": true },
-    { "managerCommission.history.0": { $exists: true } },
+  $and: [
+    {
+      $or: [
+        { manager: { $ne: null } },
+        { ownerAdmin: { $ne: null } },
+        { "managerCommission.manager": { $ne: null } },
+      ],
+    },
+    {
+      $or: [
+        { "managerCommission.rateType": { $in: ["fixed", "percentage"] } },
+        { "managerCommission.amountConfirmed": true },
+        { "managerCommission.history.0": { $exists: true } },
+      ],
+    },
   ],
 };
 
 export function hasConfiguredCommission(project) {
+  const activeManager = project?.manager || project?.ownerAdmin || project?.managerCommission?.manager;
+  if (!activeManager) return false;
   const mc = project?.managerCommission || {};
   return (
     mc.rateType === "fixed" ||

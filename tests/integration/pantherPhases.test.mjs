@@ -532,7 +532,19 @@ async function main() {
       assert.equal(direct.ownerAssignment, "direct");
       assert.equal(direct.payment.editor.responsiblePayer, "owner");
       assert.equal(direct.payment.editor.responsibleManager, null);
+      assert.equal(direct.managerCommission.manager, null);
+      assert.equal(direct.managerCommission.rateType, "unconfirmed");
+      assert.equal(direct.managerCommission.rateValue, null);
+      assert.equal(direct.managerCommission.amount, null);
+      assert.equal(direct.managerCommission.amountConfirmed, false);
       assert.equal(direct.managerCommission.history.length, historyBefore);
+
+      const commissionsAfterDirect = await request(ownerCookie, "/admin/manager-commissions");
+      assert.equal(commissionsAfterDirect.status, 200);
+      assert.equal((await commissionsAfterDirect.text()).includes("Owner Supervises Percentage"), false);
+      const managerPendingAfterDirect = await request(ownerCookie, "/admin/payment-status?list=jrAdminPending");
+      assert.equal(managerPendingAfterDirect.status, 200);
+      assert.equal((await managerPendingAfterDirect.text()).includes("Owner Supervises Percentage"), false);
 
       // Switch to manager-supervised with a fixed commission.
       const resManager = await request(ownerCookie, `/admin/projects/${percentageProjectId}/edit`, {
@@ -563,6 +575,100 @@ async function main() {
       assert.equal(managed.managerCommission.history.length, historyBefore + 1);
       // Keep later financial-baseline assertions isolated from this fixture.
       await Project.deleteOne({ _id: percentageProjectId });
+    });
+
+    await check("Paid commission survives switching supervisor to owner and stays attributed to original manager", async () => {
+      const createRes = await request(ownerCookie, "/admin/projects", {
+        method: "POST",
+        form: {
+          clientMode: "existing",
+          clientId: String(client._id),
+          clientName: client.name,
+          projectName: "Paid Commission Switch To Owner",
+          type: "Short",
+          projectFilesLink: "https://drive.google.com/files",
+          supervisor: String(managerB._id),
+          commissionRateType: "fixed",
+          commissionRateValue: "450",
+          clientAmount: "2000",
+        },
+      });
+      assert.equal(createRes.status, 302);
+      const projectId = createRes.headers.get("location").split("/").pop();
+      try {
+        const payRes = await request(ownerCookie, `/admin/projects/${projectId}/commission/paid`, {
+          method: "POST",
+          accept: "application/json",
+        });
+        assert.equal(payRes.status, 200);
+
+        const editRes = await request(ownerCookie, `/admin/projects/${projectId}/edit`, {
+          method: "POST",
+          form: {
+            clientName: client.name,
+            projectName: "Paid Commission Switch To Owner",
+            type: "Short",
+            projectFilesLink: "https://drive.google.com/files",
+            supervisor: "owner",
+            commissionRateType: "fixed",
+            commissionRateValue: "999",
+          },
+        });
+        assert.equal(editRes.status, 302);
+        const edited = await Project.findById(projectId);
+        assert.equal(edited.manager, null);
+        assert.equal(edited.ownerAdmin, null);
+        assert.equal(edited.ownerAssignment, "direct");
+        assert.equal(edited.payment.editor.responsiblePayer, "owner");
+        assert.equal(edited.payment.editor.responsibleManager, null);
+        assert.equal(String(edited.managerCommission.manager), String(managerB._id));
+        assert.equal(edited.managerCommission.rateType, "fixed");
+        assert.equal(edited.managerCommission.rateValue, 450);
+        assert.equal(edited.managerCommission.amount, 450);
+        assert.equal(edited.managerCommission.amountConfirmed, true);
+        assert.equal(edited.managerCommission.status, "paid");
+        assert.ok(edited.managerCommission.paidAt);
+        assert.ok(edited.managerCommission.history.some((entry) => entry.action === "paid"));
+
+        const paidCommissions = await request(ownerCookie, `/admin/manager-commissions?manager=${managerB._id}`);
+        assert.equal(paidCommissions.status, 200);
+        const paidCommissionsHtml = await paidCommissions.text();
+        assert.match(paidCommissionsHtml, /Paid Commission Switch To Owner/);
+        assert.match(paidCommissionsHtml, /tag--ok/);
+
+        const managerPaid = await request(ownerCookie, "/admin/payment-status?list=jrAdminPaid");
+        assert.equal(managerPaid.status, 200);
+        assert.match(await managerPaid.text(), /Paid Commission Switch To Owner/);
+        const managerPending = await request(ownerCookie, "/admin/payment-status?list=jrAdminPending");
+        assert.equal(managerPending.status, 200);
+        assert.equal((await managerPending.text()).includes("Paid Commission Switch To Owner"), false);
+      } finally {
+        await Project.deleteOne({ _id: projectId });
+      }
+    });
+
+    await check("Reopening a completed project clears completedAt", async () => {
+      const project = await Project.create({
+        client: { name: client.name },
+        clientRef: client._id,
+        projectName: "Reopen Clears CompletedAt",
+        status: "completed",
+        assignedEditor: editor._id,
+        completedAt: new Date(),
+        createdBy: owner._id,
+      });
+      try {
+        const res = await request(ownerCookie, `/admin/projects/${project._id}/transition`, {
+          method: "POST",
+          form: { toStatus: "ongoing" },
+        });
+        assert.equal(res.status, 302);
+        const reopened = await Project.findById(project._id);
+        assert.equal(reopened.status, "ongoing");
+        assert.equal(reopened.completedAt, null);
+      } finally {
+        await Project.deleteOne({ _id: project._id });
+      }
     });
 
     await check("Manager supervisor with Editor + Editor Amount saves both on create and edit", async () => {

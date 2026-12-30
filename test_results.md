@@ -488,3 +488,13 @@ Added `public/js/soft-nav.js` (PJAX for owner/admin `#main-content` `.admin-main
 | `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 59/59 |
 | `node tests/run-e2e.mjs panther-phases workflow filters owner-dashboard owner-dashboard-click owner-theme soft-nav` | PASS — exit 0, 143 passed |
 | `node tests/run-e2e.mjs editor-nav client-workflow notes reopen tutorials` | PASS — exit 0, 33 passed |
+
+## QA release fix: supervisor→owner commission attribution + reopen completedAt — 2026-12-31
+
+Switching a project from Manager supervisor to Owner direct now clears unpaid `managerCommission` attribution/config (`manager`, `rateType`, `rateValue`, `amount`, `amountConfirmed`, `status`, `paidAt`, `paidBy`) while preserving history; paid commission records are preserved intact for the manager who was paid. `CONFIGURED_COMMISSION_MATCH` / `hasConfiguredCommission` now require an active manager attribution (`manager || ownerAdmin || managerCommission.manager`) so history-only direct projects stay out of Manager Commissions and Manager payment buckets. Reopening a completed project clears `completedAt`. Added integration coverage for unpaid switch-clear + view exclusion, paid preserve + Paid visibility, direct history exclusion, and reopen completedAt reset; updated managerCommissions unit expectations.
+
+| Command | Result |
+| --- | --- |
+| `node --test tests/unit/*.test.mjs` | PASS — exit 0, 81/81 |
+| `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 61/61 |
+| `node tests/run-e2e.mjs panther-phases workflow filters owner-dashboard owner-dashboard-click owner-theme soft-nav` | PASS — exit 0, 143 passed |
