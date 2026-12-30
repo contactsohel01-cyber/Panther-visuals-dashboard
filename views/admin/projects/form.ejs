@@ -371,6 +371,7 @@ function openComboList() {
   setHighlight(0);
 }
 
+if (comboInput && comboList && clientIdHidden) {
 comboInput.addEventListener('focus', function() {
   if (!selectedClientId) openComboList();
 });
@@ -472,11 +473,12 @@ if (!window.__projectFormDocClickBound) {
     }
   });
 }
+}
 
 // ── Toggle button ──
 
 var toggleBtn = document.getElementById('comboToggleBtn');
-if (toggleBtn) {
+if (toggleBtn && comboInput && comboList) {
   toggleBtn.addEventListener('click', function(e) {
     e.preventDefault();
     comboInput.focus();

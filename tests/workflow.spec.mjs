@@ -546,6 +546,64 @@ test.describe("Admin Views", () => {
     }
   });
 
+  test("Edit project page loads with no console/page errors", async ({ page }) => {
+    const errors = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") errors.push(msg.text());
+    });
+    await login(page, USERS.owner);
+    await page.goto("/admin/projects");
+    await waitForSoftNav(page);
+    const projectLink = page.locator("a.admin-link[href^='/admin/projects/']").first();
+    await expect(projectLink).toBeVisible();
+    await projectLink.click();
+    await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
+    await page.locator("a.btn[href$='/edit']").click();
+    await page.waitForLoadState("networkidle");
+    await waitForSoftNav(page);
+    await expect(page.locator("h1")).toContainText(/Edit/);
+    await expect(page.locator("#clientComboInput")).toHaveCount(0);
+
+    // Edit mode still binds the supervisor toggle and editor-select listener.
+    const bindingsWork = await page.evaluate(() => {
+      const supervisor = document.getElementById("supervisor");
+      const commissionGroup = document.getElementById("commissionGroup");
+      let toggleOk = false;
+      if (supervisor && commissionGroup) {
+        const managerOption = Array.from(supervisor.options).find((o) => o.value && o.value !== "owner");
+        if (managerOption) {
+          supervisor.value = managerOption.value;
+          supervisor.dispatchEvent(new Event("change", { bubbles: true }));
+          const shown = commissionGroup.style.display !== "none";
+          supervisor.value = "owner";
+          supervisor.dispatchEvent(new Event("change", { bubbles: true }));
+          const hidden = commissionGroup.style.display === "none";
+          toggleOk = shown && hidden;
+        }
+      }
+      const editorSelect = document.getElementById("assignedEditor");
+      const fieldInput = document.getElementById("projectField");
+      let editorListenerOk = false;
+      if (editorSelect && fieldInput) {
+        const probe = document.createElement("option");
+        probe.value = "__qa_probe__";
+        probe.textContent = "QA Probe";
+        probe.dataset.specialization = "Probe Specialization";
+        editorSelect.appendChild(probe);
+        fieldInput.value = "";
+        editorSelect.value = "__qa_probe__";
+        editorSelect.dispatchEvent(new Event("change", { bubbles: true }));
+        editorListenerOk = fieldInput.value === "Probe Specialization";
+      }
+      return { toggleOk, editorListenerOk };
+    });
+    expect(bindingsWork).toEqual({ toggleOk: true, editorListenerOk: true });
+    await page.waitForTimeout(150);
+    expect(errors).toEqual([]);
+  });
+
   test("Earnings page is not accessible to managers", async ({ page }) => {
     await login(page, USERS.admin);
     await page.goto("/admin/profits");

@@ -498,3 +498,13 @@ Switching a project from Manager supervisor to Owner direct now clears unpaid `m
 | `node --test tests/unit/*.test.mjs` | PASS — exit 0, 81/81 |
 | `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 61/61 |
 | `node tests/run-e2e.mjs panther-phases workflow filters owner-dashboard owner-dashboard-click owner-theme soft-nav` | PASS — exit 0, 143 passed |
+
+## Project edit page console-error guard — 2026-12-31
+
+Guarded create-mode client combobox bindings/handlers in `views/admin/projects/form.ejs` when `#clientComboInput`/`#clientListbox`/`#clientId` are absent (edit mode), leaving supervisor/commission toggle and editor-select auto-populate bindings active; create-mode behavior unchanged. Added E2E regression test "Edit project page loads with no console/page errors" asserting no pageerror/console errors and that both bindings work on owner edit page. Live retest of `/admin/projects/6b3549c9dffb1d7d59b84002/edit` as QA owner reported no pageerrors/console errors, editor listener ok, supervisor toggle ok.
+
+| Command | Result |
+| --- | --- |
+| `node --test tests/unit/*.test.mjs` | PASS — exit 0, 81/81 |
+| `node tests/integration/pantherPhases.test.mjs` | PASS — exit 0, 61/61 |
+| `node tests/run-e2e.mjs panther-phases workflow filters owner-dashboard owner-dashboard-click owner-theme soft-nav` | PASS — exit 0, 144 passed |
